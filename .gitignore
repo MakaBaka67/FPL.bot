@@ -59,6 +59,9 @@ models/*.onnx
 submission/*.zip
 submission/*.tar.gz
 
+# Review snapshots / zips (commit extracted contents, not the archive)
+*.zip
+
 # Playwright
 playwright-report/
 test-results/

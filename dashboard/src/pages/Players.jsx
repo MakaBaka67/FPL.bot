@@ -61,7 +61,7 @@ export function PlayersPage() {
             type="text"
             placeholder="Search players or teams…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="input-field pl-9"
           />
         </div>
@@ -75,7 +75,7 @@ export function PlayersPage() {
 
       <div className="flex flex-wrap gap-3 mb-4 items-center">
         <button
-          onClick={() => setFilter('ALL')}
+          onClick={() => { setFilter('ALL'); setPage(1); }}
           className={`px-4 py-2 rounded-lg text-sm font-medium ${
             filter === 'ALL'
               ? 'bg-accent text-white'
@@ -92,7 +92,7 @@ export function PlayersPage() {
         ].map(([pos, label]) => (
           <button
             key={pos}
-            onClick={() => setFilter(pos)}
+            onClick={() => { setFilter(pos); setPage(1); }}
             className={`px-4 py-2 rounded-lg text-sm font-medium ${
               filter === pos
                 ? 'bg-accent text-white'
@@ -103,7 +103,7 @@ export function PlayersPage() {
           </button>
         ))}
         <button
-          onClick={() => setSortBy(sortBy === 'ep_next' ? 'form' : 'ep_next')}
+          onClick={() => { setSortBy(sortBy === 'ep_next' ? 'form' : 'ep_next'); setPage(1); }}
           className="px-4 py-2 rounded-lg text-sm font-medium bg-white text-slate-600 border border-border hover:bg-slate-light flex items-center gap-1"
         >
           Sort by {sortBy === 'ep_next' ? 'xP' : 'Form'}
