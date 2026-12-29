@@ -28,13 +28,13 @@ npx wrangler kv namespace create FPL_KV --preview
 
 Copy the returned IDs into `wrangler.jsonc` under `kv_namespaces`.
 
-Cron triggers are already defined in `wrangler.jsonc`:
+Scheduling is not configured via `wrangler.jsonc` (no cron triggers are
+defined there). The agent runs on a schedule through one of:
 
-| Cron | Job |
+| Schedule | How |
 |---|---|
-| `0 */6 * * *` | Refresh FPL bootstrap & fixtures |
-| `0 18 * * 4` | Refresh FPL data + Understat xG/xA |
-| `0 10 * * 6` | Refresh Understat xG/xA |
+| Local machine | A cron entry running `fplbot agent plan --gameweek <GW> --confirm` (see [runbook](runbook.md)) |
+| GitHub Actions | `.github/workflows/scheduler.yml` — daily at 09:00 UTC plus manual `workflow_dispatch` |
 
 ## 3. Deploy the Worker
 
@@ -88,4 +88,6 @@ To enable automatic deploys in your fork, add repository secrets `CLOUDFLARE_API
 
 - **KV binding errors on deploy:** create your own `FPL_KV` namespace and update `wrangler.jsonc`.
 - **Dashboard health check fails:** verify `VITE_WORKER_URL`, confirm `/api/health` responds, and check CORS (handled in `src/index.ts`).
-- **Stale data:** cron refreshes run every 6 hours; the Worker cache TTL is 3600s. Force a refresh by calling the cron handler locally or redeploying.
+- **Stale data:** the Worker caches FPL data with a 3600s TTL. Force a refresh
+  by redeploying or by calling the Worker's scheduled refresh locally; data is
+  also refreshed by the daily scheduled agent run.

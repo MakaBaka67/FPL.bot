@@ -125,6 +125,84 @@ class Orchestrator:
                 players, key=lambda p: p.ep_next, reverse=True
             )[:15]
 
+        # Build the squad: if an authenticated session is available, use the
+        # user's actual picks from /my-team/; otherwise fall back to the
+        # placeholder squad (top 15 players by ep_next from the solver).
+        if self.entry_id is not None:
+            from fplbot.agent.session_manager import SessionManager
+
+            mgr = SessionManager(entry_id=self.entry_id)
+            try:
+                ctx = mgr.ensure_session(headless=True)
+                my_team = ctx.request.get(
+                    f"{self.client.base_url.rstrip('/')}/my-team/{self.entry_id}/"
+                )
+                if my_team.status == 200:
+                    data = my_team.json()
+                    # Extract the user's chosen players from /my-team/.
+                    # FPL /my-team/ uses "element" for the player index.
+                    picks = data.get("picks") or []
+                    picked_ids = {p["element"] for p in picks}
+                    # Resolve picks to Player objects using the players list
+                    # already fetched during orient (Player models with .id).
+                    player_map = {p.id: p for p in players}
+                    actual_squad = [
+                        player_map[pid] for pid in picked_ids if pid in player_map
+                    ]
+
+                    # Determine bank / free_transfers / chips from /my-team/.
+                    # FPL nests entry history under "entry_history"; bank is in
+                    # tenths of a million. Chips live either at top level or
+                    # inside entry_history. free_transfers is not exposed by
+                    # /my-team/, so fall back to a conservative default and
+                    # state remains marked as best-effort rather than precise.
+                    entry_history = data.get("entry_history", {}) or {}
+                    bank = float(
+                        entry_history.get("bank", data.get("bank", 0))
+                    ) / 10.0
+                    free_transfers = int(
+                        entry_history.get(
+                            "free_transfers", data.get("free_transfers", 2)
+                        )
+                    )
+                    chips = data.get("chips") or entry_history.get("chips") or []
+                    # FPL chip codes map to the title-case names the chip
+                    # agent expects.
+                    chip_name_map = {
+                        "wildcard": "Wildcard",
+                        "freehit": "Free Hit",
+                        "bboost": "Bench Boost",
+                        "3xc": "Triple Captain",
+                    }
+                    chips_remaining = [
+                        chip_name_map.get(c["name"], c["name"])
+                        for c in chips
+                        if not c.get("played", False)
+                    ]
+                    chips_used = [
+                        chip_name_map.get(c["name"], c["name"])
+                        for c in chips
+                        if c.get("played", False)
+                    ]
+
+                    state = {
+                        "gameweek": current_gw,
+                        "deadline": deadline,
+                        "session_available": True,
+                        "squad": actual_squad,
+                        "bank": bank,
+                        "free_transfers": free_transfers,
+                        "chips_remaining": chips_remaining,
+                        "chips_used": chips_used,
+                        "placeholder": False,
+                    }
+                    return state
+            except Exception:
+                # Session failed; fall through to placeholder below
+                pass
+            finally:
+                mgr.close()
+
         state = {
             "gameweek": current_gw,
             "deadline": deadline,
@@ -138,35 +216,6 @@ class Orchestrator:
             "chips_used": [],
             "placeholder": True,
         }
-
-        if self.entry_id is None:
-            return state
-
-        from fplbot.agent.session_manager import SessionManager
-
-        mgr = SessionManager(entry_id=self.entry_id)
-        try:
-            ctx = mgr.ensure_session(headless=True)
-            my_team = ctx.request.get(
-                f"{self.client.base_url.rstrip('/')}/my-team/{self.entry_id}/"
-            )
-            if my_team.status == 200:
-                data = my_team.json()
-                state["session_available"] = True
-                state["placeholder"] = False
-                state["bank"] = float(data.get("bank", 0)) / 10.0
-                state["free_transfers"] = int(data.get("free_transfers", 2))
-                chips = data.get("chips", []) or []
-                state["chips_remaining"] = [
-                    c["name"] for c in chips if not c.get("played", False)
-                ]
-                state["chips_used"] = [
-                    c["name"] for c in chips if c.get("played", False)
-                ]
-            mgr.close()
-        except Exception:
-            state["session_available"] = False
-
         return state
 
     # ── decide ──
@@ -303,45 +352,48 @@ class Orchestrator:
             ),
             "rationale_summary": draft.rationale_summary,
         }
-        PLAN_JSON.parent.mkdir(parents=True, exist_ok=True)
-        PLAN_JSON.write_text(json.dumps(plan_json, indent=2))
+        # Dry-run computes and explains without writing artifacts. Only
+        # persist plan.json / plan.md when writes are explicitly enabled.
+        if self.guardrails.write_enabled:
+            PLAN_JSON.parent.mkdir(parents=True, exist_ok=True)
+            PLAN_JSON.write_text(json.dumps(plan_json, indent=2))
 
-        # --- plan.md (human-readable) ---
-        lines = [
-            f"# FPL.bot Weekly Plan — Gameweek {gameweek}",
-            f"Generated: {_now_iso()} | Deadline: {state['deadline']}",
-        ]
-        sess = "yes" if state["session_available"] else "no (public data only)"
-        lines.append(f"Authenticated session: {sess}")
-        lines += ["", "## Summary", draft.rationale_summary, ""]
-        if chip_decision:
-            lines += [
-                "## Chip",
-                f"- {chip_decision.chip or 'Hold'} in gameweek "
-                f"{chip_decision.gameweek or 'n/a'}",
-                f"- {chip_decision.why}",
-                "",
+            # --- plan.md (human-readable) ---
+            lines = [
+                f"# FPL.bot Weekly Plan — Gameweek {gameweek}",
+                f"Generated: {_now_iso()} | Deadline: {state['deadline']}",
             ]
-        if transfer_decision:
-            lines += ["## Transfers"]
-            if transfer_decision.transfers:
-                for t in transfer_decision.transfers:
-                    lines.append(
-                        f"- OUT {t.player_out.web_name} -> IN {t.player_in.web_name} "
-                        f"(£{t.cost_delta:+.1f})"
-                    )
-                lines.append(f"- Hit cost: {transfer_decision.hit_cost} pts")
-                lines.append(f"- Expected gain (2 GWs): {transfer_decision.expected_gain_2gw} EP")
-            else:
-                lines.append("- Hold (no change justified)")
-            lines.append("")
-        if captain:
-            lines.append("## Captain")
-            lines.append(f"- {captain.player.web_name} (score {captain.score})")
-            lines.append(f"- {captain.rationale}")
-            lines.append("")
-        lines.append("> This is a recommendation. Review before making changes to your FPL team.")
-        PLAN_MD.write_text("\n".join(lines))
+            sess = "yes" if state["session_available"] else "no (public data only)"
+            lines.append(f"Authenticated session: {sess}")
+            lines += ["", "## Summary", draft.rationale_summary, ""]
+            if chip_decision:
+                lines += [
+                    "## Chip",
+                    f"- {chip_decision.chip or 'Hold'} in gameweek "
+                    f"{chip_decision.gameweek or 'n/a'}",
+                    f"- {chip_decision.why}",
+                    "",
+                ]
+            if transfer_decision:
+                lines += ["## Transfers"]
+                if transfer_decision.transfers:
+                    for t in transfer_decision.transfers:
+                        lines.append(
+                            f"- OUT {t.player_out.web_name} -> IN {t.player_in.web_name} "
+                            f"(£{t.cost_delta:+.1f})"
+                        )
+                    lines.append(f"- Hit cost: {transfer_decision.hit_cost} pts")
+                    lines.append(f"- Expected gain (2 GWs): {transfer_decision.expected_gain_2gw} EP")
+                else:
+                    lines.append("- Hold (no change justified)")
+                lines.append("")
+            if captain:
+                lines.append("## Captain")
+                lines.append(f"- {captain.player.web_name} (score {captain.score})")
+                lines.append(f"- {captain.rationale}")
+                lines.append("")
+            lines.append("> This is a recommendation. Review before making changes to your FPL team.")
+            PLAN_MD.write_text("\n".join(lines))
 
         return draft
 
@@ -354,8 +406,14 @@ class Orchestrator:
         chip_decision: ChipDecision | None,
         transfer_decision: TransferDecision | None,
         captain_picks: list[CaptainPick],
+        skip: bool = False,
     ) -> None:
-        """Append a structured decision journal entry."""
+        """Append a structured decision journal entry.
+
+        When ``skip`` is True (idempotent skip), only the journal file is
+        appended — ``state/last_run.json`` is left untouched so a previously
+        published plan is never overwritten or locked out by a skip.
+        """
         JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
         entry = {
             "gameweek": gameweek,
@@ -369,12 +427,13 @@ class Orchestrator:
             ],
             "captain": captain_picks[0].player.web_name if captain_picks else None,
         }
-        last = {
-            "last_run": entry["timestamp"],
-            "gameweek": gameweek,
-            "decisions": entry,
-        }
-        LAST_RUN.write_text(json.dumps(last, indent=2))
+        if not skip:
+            last = {
+                "last_run": entry["timestamp"],
+                "gameweek": gameweek,
+                "decisions": entry,
+            }
+            LAST_RUN.write_text(json.dumps(last, indent=2))
         with JOURNAL.open("a") as f:
             f.write(f"\n## Gameweek {gameweek} — {entry['timestamp']}\n")
             sess = "authenticated" if state["session_available"] else "public-only"
@@ -412,6 +471,7 @@ class Orchestrator:
                 option_value_note="",
             ),
             rationale_summary="hold: idempotent skip (gameweek already processed)",
+            kind="skip",
         )
 
     def run(self, gameweek: int | None = None, entry_id: int | None = None) -> PlanDraft:
@@ -419,12 +479,24 @@ class Orchestrator:
 
         Idempotent: if this gameweek was already processed in the last run
         and nothing has changed, the run is skipped (no duplicate
-        recommendations).
+        recommendations). A skip journal entry is appended; the previously
+        published plan stays live on the Worker.
         """
         if entry_id is not None:
             self.entry_id = entry_id
         if self._already_processed(gameweek):
             logger.info("Idempotent skip: gameweek already processed")
+            # Journal the skip so the audit trail records it, but do NOT
+            # touch state/last_run.json — the previously published plan stays
+            # live on the Worker API and a skip must never overwrite it.
+            self.journal(
+                gameweek or (load_json(LAST_RUN) or {}).get("gameweek", 0),
+                {"session_available": False},  # skip has no real session state
+                None,  # chip_decision
+                None,  # transfer_decision
+                [],    # captain_picks
+                skip=True,
+            )
             return self._last_draft()
         bootstrap, fixtures, matrix = self.observe()
         current_gw, _ = _current_and_next_gameweek(bootstrap.get("events", []))
@@ -434,7 +506,11 @@ class Orchestrator:
             matrix, bootstrap, state
         )
         draft = self.act(gw, chip_decision, transfer_decision, captain_picks, state)
-        self.journal(gw, state, chip_decision, transfer_decision, captain_picks)
+
+        # Only journal (marking the gameweek processed) when writes are
+        # enabled. Dry-run computes and explains without marking anything.
+        if self.guardrails.write_enabled:
+            self.journal(gw, state, chip_decision, transfer_decision, captain_picks)
 
         # Structured decision log via guardrails (audit trail).
         self.guardrails.log_decision(
@@ -467,13 +543,16 @@ def main(argv: list[str] | None = None) -> int:
 
     orch = Orchestrator(entry_id=args.entry_id)
     draft = orch.run(gameweek=args.gameweek)
-    print(f"FPL.bot agent run complete — Gameweek {draft.gameweek}")
+    print(f"FPL.bot agent run complete — Gameweek {draft.gameweek} ({draft.kind})")
     if draft.chip:
         print(f"  Chip: {draft.chip.chip or 'hold'} (GW {draft.chip.gameweek})")
     if draft.captain:
         print(f"  Captain: {draft.captain.player.web_name}")
     print(f"  Transfers: {len(draft.transfers)}")
-    print("  Plan written to data/plan.json and data/plan.md")
+    if orch.guardrails.write_enabled:
+        print("  Plan written to data/plan.json and data/plan.md")
+    else:
+        print("  Dry-run: plan computed but not written. Use --confirm to persist.")
     return 0
 
 

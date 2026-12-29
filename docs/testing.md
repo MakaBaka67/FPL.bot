@@ -7,10 +7,9 @@ There are two ways to "test out" FPL.bot: trying the CLI against live FPL data, 
 ```bash
 pip install -e ".[dev]"
 fplbot --help
-fplbot gameweeks
-fplbot players --limit 5
-fplbot optimize --single --budget 100
-fplbot optimize --horizon 3 --budget 100 --time-limit 60
+fplbot agent --help
+fplbot agent plan --help
+fplbot draft --budget 100   # may fail without network; must not crash hard
 ```
 
 These commands fetch live data from the FPL API and cache it in `.cache/` for one hour, so repeated runs are fast. See [Quickstart](quickstart.md) and the [CLI reference](cli-reference.md) for more.
@@ -22,7 +21,7 @@ pytest tests -v                 # or: make test
 pytest tests --cov=fplbot --cov-report=term-missing   # or: make test-cov
 ```
 
-The suite has **34 tests** across:
+The suite has **115 tests** across:
 
 | File | Covers |
 |---|---|
@@ -34,7 +33,7 @@ The suite has **34 tests** across:
 | `tests/test_ml.py` | Feature engineering, training, inference |
 | `tests/test_cli.py` | Typer CLI help and smoke commands |
 
-Core tests build synthetic `Player` objects and DataFrames, so they **run offline** with no FPL account or credentials. The two CLI smoke tests tolerate a failed network call (`exit_code in (0, 1)`), so CI stays green even if the FPL API is down.
+Core tests build synthetic `Player` objects and DataFrames, so they **run offline** with no FPL account or credentials. The CLI smoke tests tolerate a failed network call (`exit_code in (0, 1)`), so CI stays green even if the FPL API is down.
 
 ## 3. Run the full CI check set
 
@@ -99,4 +98,4 @@ def test_my_invariant() -> None:
 
 See `tests/test_optimize.py` for a helper that generates a balanced four-position player pool.
 
-For CLI tests, use `typer.testing.CliRunner` and monkeypatch `fplbot.data.fetcher.fetch_players` to keep them deterministic. See [CONTRIBUTING.md](../CONTRIBUTING.md) for style and PR requirements.
+For CLI tests, use `typer.testing.CliRunner` and monkeypatch `fplbot.data.fetcher.fetch_players` to keep them deterministic. See the agent docs for CLI style and PR requirements.

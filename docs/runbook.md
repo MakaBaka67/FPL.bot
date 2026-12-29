@@ -35,10 +35,10 @@ the deadline so a fresh plan is always available:
 crontab -e
 
 # Daily at 09:00 UTC (ahead of the Saturday deadline)
-0 9 * * * /home/kish/.venv/bin/python -m fplbot.agent.orchestrator --entry-id <YOUR_ENTRY_ID> >> /home/kish/fplbot-agent.log 2>&1
+0 9 * * * python -m fplbot.agent.orchestrator --entry-id <YOUR_ENTRY_ID> >> fplbot-agent.log 2>&1
 ```
 
-Replace `/home/kish/.venv/bin/python` with your venv's python and `<YOUR_ENTRY_ID>` with your FPL entry id.
+Replace `python` with the path to your virtualenv's Python and `<YOUR_ENTRY_ID>` with your FPL entry id.
 
 ## Schedule on a machine that isn't always on (GitHub Actions)
 

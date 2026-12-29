@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link, useLocation, Outlet } from 'react-router-dom';
-import { Home, User, Search, TrendingUp, BarChart2, ArrowRight } from 'lucide-react';
+import { Home, User, Search, TrendingUp, BarChart2, ArrowRight, Bot } from 'lucide-react';
 
 const navItems = [
   { path: '/', label: 'Home', icon: Home },
+  { path: '/agent', label: 'Agent', icon: Bot },
   { path: '/squad', label: 'Squad Optimizer', icon: User },
   { path: '/players', label: 'Players', icon: Search },
   { path: '/gameweeks', label: 'Gameweeks', icon: BarChart2 },

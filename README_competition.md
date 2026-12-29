@@ -53,7 +53,7 @@ FPL.bot is an autonomous agentic web system for Fantasy Premier League managemen
 | Autonomous web agent | Playwright navigates FPL website autonomously |
 | Decision logic | Transfer/chip/captain agents make decisions from data |
 | Public-facing demo | Cloudflare Worker REST endpoints |
-| Open source | MIT/Apache-2.0 license, public GitHub |
+| Open source | Apache-2.0 license, public GitHub |
 | Free tier only | No paid APIs, Cloudflare free tier |
 
 ---
@@ -76,17 +76,17 @@ pip install -e .
 # 2. Install Playwright browser
 playwright install
 
-# 3. Run the agent
-python -m fplbot.cli agent --gameweek 28 --budget 100
+# 3. Run the agent plan (dry-run by default; --confirm publishes to the Worker)
+fplbot agent plan --gameweek 17 --confirm
 
-# 4. Output: Squad + transfers + chips + captain recommendations
+# 4. Output: transfers + chips + captain recommendations, written to
+#    data/plan.json / data/plan.md and published to the public Worker.
 ```
 
 ### Deploy Worker (Optional)
 
 ```bash
-cd /home/kish/Documents/projects/competitions/fpl-bot-agentic-web-challenge
-npx wrangler deploy
+npx wrangler deploy   # requires CLOUDFLARE_API_TOKEN
 ```
 
 ---

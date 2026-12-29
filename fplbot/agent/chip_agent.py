@@ -162,6 +162,9 @@ class PlanDraft:
     """Combined weekly plan draft: transfers + captain + chip (Day 14).
 
     Ready for the orchestrator (Day 15) to serialize to plan.json / plan.md.
+
+    ``kind`` distinguishes a substantive plan ("plan") from an idempotent
+    skip ("skip"). Skips must never overwrite a previously published plan.
     """
 
     gameweek: int
@@ -169,6 +172,7 @@ class PlanDraft:
     captain: object | None = None
     chip: ChipDecision | None = None
     rationale_summary: str = ""
+    kind: str = "plan"
 
 
 def assemble_weekly_plan(

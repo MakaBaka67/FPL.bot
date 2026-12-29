@@ -60,7 +60,10 @@ FPL.bot/
 
 ## Cloudflare Worker (`src/`)
 
-`wrangler.jsonc` configures the `fplbot-data-pipeline` Worker with `FPL_KV` and three cron triggers (every 6 hours for FPL data, plus Thursday/Saturday Understat xG refreshes).
+`wrangler.jsonc` configures the `fplbot-data-pipeline` Worker with `FPL_KV`.
+Scheduling is handled outside the Worker (local cron or the GitHub Actions
+scheduler in `.github/workflows/scheduler.yml`), not via `wrangler.jsonc` cron
+triggers.
 
 | Endpoint | Source |
 |---|---|

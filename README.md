@@ -115,7 +115,8 @@ hold (expected +0.0 EP over 2 GWs, below 3.0pt threshold) | Alysson: form 1.00 x
 
 The computation (CBC MILP via `mip`, scikit-learn) stays **local** — the
 Workers JavaScript/WASM runtime cannot execute native compiled extensions.
-Cloudflare Pages hosts the public agentic site; the Worker serves JSON.
+Cloudflare Workers hosts the public agentic site (static assets) and serves the
+JSON API.
 
 ## Public agentic site (challenge conformance)
 
@@ -123,10 +124,10 @@ The public site satisfies the Open Agentic Web Challenge conformance package:
 
 | Requirement | Where it lives |
 |---|---|
-| `agent-network.json` (conforming, public) | `agent-network.json`, served from Cloudflare Pages |
+| `agent-network.json` (conforming, public) | `agent-network.json`, served from the dashboard Worker |
 | Browser runtime | Dashboard agent interface page (`/agent`) — JS client calling the Worker API |
 | Interaction interface | Same page: view the latest plan, trigger/read a run via the Worker API |
-| Public URL | Cloudflare Pages dashboard |
+| Public URL | Dashboard Worker (`https://fplbot-dashboard.fpl-bot.workers.dev`) |
 
 The descriptor declares the manager and four specialist agents (data, strategy,
 optimization, publisher), their capabilities, invocation endpoints and the
@@ -151,7 +152,9 @@ diligence and account safety outrank the marginal wow factor.
 pip install -e ".[dev]"   # pytest, ruff, black, mypy
 make test                 # pytest test suite
 make check                # ruff + format check
-make agent-plan           # fplbot agent plan (dry-run)
+fplbot agent plan --gameweek 17 --confirm   # publish a plan to the Worker
+fplbot agent full         # full end-to-end agent workflow
+npx wrangler deploy       # deploy the Worker (requires CLOUDFLARE_API_TOKEN)
 ```
 
 ## Documentation
@@ -179,11 +182,10 @@ make agent-plan           # fplbot agent plan (dry-run)
 
 ## Demo video
 
-A sub-two-minute video showing the project running in a browser, with human
-narration walking through the public site, a plan run, the transfer/captaincy/
-chip rationales, the decision journal and `agent-network.json`, is uploaded to
-YouTube with a public link and recorded on the Devpost submission form. No
-third-party copyrighted material appears in the frame.
+A short video showing the project running in a browser — the public site, a
+plan run, the transfer/captaincy/chip rationales, the decision journal and
+`agent-network.json` — is recorded for the Devpost submission. (Add the public
+link here once it's uploaded.)
 
 ## Contributing & license
 

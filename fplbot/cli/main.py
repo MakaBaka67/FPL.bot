@@ -10,6 +10,7 @@ Provides commands for running the autonomous FPL agent:
 
 from __future__ import annotations
 
+import os
 import requests
 import typer
 from rich.console import Console
@@ -234,23 +235,77 @@ def plan(
     console.print(f"Captain: {draft.captain.player.web_name if draft.captain else 'none'}")
     console.print(f"Transfers: {len(draft.transfers)}")
 
-    if confirm:
+    # Explicit skip kind (set by the orchestrator's idempotent short-circuit).
+    # A skip must never overwrite the plan previously published to the Worker.
+    is_skip = draft.kind == "skip"
+
+    # Optional bearer token for authenticated write endpoints.
+    headers = {"Content-Type": "application/json"}
+    token = os.environ.get("FPLBOT_API_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    if confirm and not is_skip:
         try:
+            chip_payload = None
+            if draft.chip and draft.chip.chip:
+                chip_payload = {
+                    "chip": draft.chip.chip,
+                    "gameweek": draft.chip.gameweek,
+                    "why": draft.chip.why,
+                    "expected_value": draft.chip.expected_value,
+                    "baseline_value": draft.chip.baseline_value,
+                    "uplift": draft.chip.uplift,
+                }
+            captain_payload = None
+            if draft.captain:
+                captain_payload = {
+                    "player": draft.captain.player.web_name,
+                    "score": draft.captain.score,
+                    "rationale": draft.captain.rationale,
+                }
+            transfers_payload = [
+                {
+                    "player_out": t.player_out.web_name,
+                    "player_in": t.player_in.web_name,
+                    "cost_delta": t.cost_delta,
+                }
+                for t in draft.transfers
+            ]
             resp = requests.post(
                 f"{WORKER_URL}/api/plan",
                 json={
                     "gameweek": draft.gameweek,
-                    "chip": draft.chip.chip if draft.chip else None,
-                    "captain": draft.captain.player.web_name if draft.captain else None,
-                    "transfers": draft.transfers,
+                    "chip": chip_payload,
+                    "captain": captain_payload,
+                    "transfers": transfers_payload,
                     "rationale_summary": draft.rationale_summary,
                 },
+                headers=headers,
                 timeout=30,
             )
             resp.raise_for_status()
             console.print("[green]Plan published to public Worker (/api/plan).[/green]")
         except Exception as exc:
             console.print(f"[red]Publish failed: {exc}[/red]")
+    elif is_skip:
+        console.print(
+            "[yellow]Dry-run or idempotent skip: plan computed but not "
+            "published to Worker (previous plan stays live). "
+            "See journal for the skip record.[/yellow]"
+        )
+    elif confirm and is_skip:
+        # This branch is technically unreachable because of the guard above,
+        # but kept for completeness.
+        console.print(
+            "[red]Cannot publish a skip summary to the Worker — "
+            "the previously published plan stays live.[/red]"
+        )
+    else:
+        console.print(
+            "[yellow]Dry-run mode: plan computed but not published. "
+            "Use --confirm to publish (unless idempotent skip).[/yellow]"
+        )
 
 
 @agent_app.command()
@@ -259,9 +314,14 @@ def run(
 ) -> None:
     """Trigger a plan run through the public Worker API."""
     try:
+        headers = {"Content-Type": "application/json"}
+        token = os.environ.get("FPLBOT_API_TOKEN")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         resp = requests.post(
             f"{WORKER_URL}/api/run",
             json={"source": "cli", "entryId": entry_id},
+            headers=headers,
             timeout=30,
         )
         resp.raise_for_status()

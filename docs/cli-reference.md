@@ -1,144 +1,134 @@
 # CLI Reference
 
-All commands are exposed through the `fplbot` entry point (Typer + Rich). Run `fplbot --help` or `fplbot <command> --help` for the always-current list of flags.
+All commands are exposed through the `fplbot` entry point (Typer + Rich). Run
+`fplbot --help` or `fplbot <command> --help` for the always-current list of
+flags.
 
-## `fplbot optimize`
+## Top-level commands
 
-Run the squad optimizer. Without `--single`, solves a multi-gameweek plan.
+### `fplbot draft`
+
+Build an optimal draft squad using the agent.
 
 | Option | Default | Description |
 |---|---|---|
 | `--budget`, `-b` | `100.0` | Squad budget in £ millions |
-| `--horizon`, `-H` | `3` | Number of gameweeks to plan (multi-GW mode) |
-| `--solver`, `-s` | `cbc` | Solver backend (`mip` + CBC bundled) |
-| `--single` | off | Optimize only the next gameweek |
-| `--chips`, `-c` | `wildcard,freehit,bboost,tcaptain` | Comma-separated chips available in the plan |
-| `--time-limit`, `-t` | `180` | Solver time limit in seconds |
-| `--use-ml` | off | Use ML xP predictions instead of FPL `ep_next` |
+| `--use-ml` | `true` | Use ML predictions instead of FPL `ep_next` |
+| `--gameweek` | none | Target gameweek |
 
 ```bash
-fplbot optimize --single --budget 100
-fplbot optimize --horizon 5 --budget 100 --time-limit 120
-fplbot optimize --horizon 3 --chips wildcard,bboost --use-ml
+fplbot draft --budget 100
+fplbot draft --budget 100 --gameweek 17
 ```
 
-**What the model enforces:** 15-player squad (2 GK / 5 DEF / 5 MID / 3 FWD), valid 11-player starting formation, budget cap, captain/vice-captain selection, and (in multi-GW mode) transfer limits with −4 point penalties beyond free transfers, rolling free transfers, ITB carryover, and one chip per gameweek. Bench Boost and Triple Captain are evaluated in post-processing; Wildcard and Free Hit are represented as plan options.
+### `fplbot transfers`
 
-## `fplbot players`
-
-Browse and filter players, sorted by `ep_next` descending.
+Recommend transfers for a gameweek.
 
 | Option | Default | Description |
 |---|---|---|
-| `--position`, `-p` | all | `GK`, `DEF`, `MID`, or `FWD` (case-insensitive) |
-| `--max-price` | none | Maximum price in £m |
-| `--min-xp` | none | Minimum `ep_next` |
-| `--limit`, `-l` | `20` | Max rows to display |
+| `gameweek` (arg) | — | Target gameweek number |
+| `--max-transfers`, `-m` | `2` | Maximum transfers to recommend |
 
 ```bash
-fplbot players --position MID --max-price 8.0 --limit 10
-fplbot players --position FWD --min-xp 4.0
+fplbot transfers 17
+fplbot transfers 17 --max-transfers 1
 ```
 
-## `fplbot gameweeks`
+### `fplbot chips`
 
-List the first 8 gameweeks with names, deadlines, and `current` / `next` status. Takes no options.
+Optimize chip timing across the season. Takes no options.
 
 ```bash
-fplbot gameweeks
+fplbot chips
 ```
 
-## `fplbot fixtures`
+### `fplbot captain`
 
-List the next 10 unfinished fixtures with home/away team IDs, kickoff, and difficulty ratings.
+Recommend a captain (and vice-captain) for a gameweek.
 
 | Option | Default | Description |
 |---|---|---|
-| `--team` | none | Reserved team-name filter (currently not applied to the displayed rows) |
+| `gameweek` (arg) | — | Target gameweek number |
 
 ```bash
-fplbot fixtures
+fplbot captain 17
 ```
 
-## `fplbot transfers`
+### `fplbot full`
 
-Recommend transfers across a horizon by comparing your squad with the multi-GW optimal trajectory.
+Run the full end-to-end agent workflow (draft + transfers + chips + captain).
 
 | Option | Default | Description |
 |---|---|---|
-| `--horizon`, `-H` | `3` | Number of gameweeks |
-| `--budget`, `-b` | `100.0` | Squad budget in £m |
-| `--max-transfers`, `-m` | `2` | Max transfers per gameweek |
-| `--use-ml` | off | Use ML xP predictions |
+| `gameweek` (arg) | — | Target gameweek number |
+| `--budget`, `-b` | `100.0` | Squad budget |
 
 ```bash
-fplbot transfers --horizon 3 --max-transfers 2
+fplbot full 17 --budget 100
 ```
 
-> **Placeholder squad:** The FPL public API does not expose personal squads, so the CLI uses `players[:15]` as a demo squad. For your real team, call `fplbot.transfers.recommend_transfers(current_squad=...)` from Python with your `Player` objects.
+## Agent commands (`fplbot agent`)
 
-## `fplbot draft`
+The agent commands run the observe → orient → decide → act → journal loop and
+publish to the public Worker. The agent is **recommend-first** by default
+(dry-run): it computes and explains a plan without publishing. Use `--confirm`
+to publish to the Worker.
 
-Simulate a snake draft and recommend picks using value over replacement player (VORP), positional scarcity, and roster balance.
+### `fplbot agent plan`
+
+Run the agent loop and publish the plan to the public Worker.
 
 | Option | Default | Description |
 |---|---|---|
-| `--teams`, `-t` | `10` | Number of managers in the league |
-| `--my-team`, `-m` | `1` | Your draft position (1 = first pick) |
-| `--rounds`, `-r` | `15` | Number of rounds to simulate |
-| `--use-ml` | off | Use ML xP predictions |
+| `--entry-id` | none | FPL entry id (for authenticated `/my-team/` squad) |
+| `--gameweek` | none | Target gameweek |
+| `--confirm` | off | Enable write/publish to the Worker |
 
 ```bash
-fplbot draft --teams 10 --my-team 3 --rounds 15
+fplbot agent plan --gameweek 17        # dry-run: compute only
+fplbot agent plan --gameweek 17 --confirm  # publish to /api/plan
 ```
 
-## `fplbot train-ml`
+### `fplbot agent run`
 
-Train the three local scikit-learn models (xP, minutes category, price-change direction) and save them to `models/`.
+Trigger a plan run through the public Worker API (logs a run request; the
+scheduled agent publishes a fresh plan each day).
 
 | Option | Default | Description |
 |---|---|---|
-| `--model-dir`, `-d` | `models` | Output directory |
-| `--format`, `-f` | `pkl` | `pkl` or `onnx` (ONNX requires `pip install -e ".[ml]"`) |
+| `--entry-id` | none | FPL entry id |
 
 ```bash
-fplbot train-ml
-fplbot train-ml --format onnx --model-dir models
+fplbot agent run --entry-id 123456
 ```
 
-## `fplbot ml-predict`
+### `fplbot agent status`
 
-Show ML-predicted xP next to FPL `ep_next` and the difference.
-
-| Option | Default | Description |
-|---|---|---|
-| `--min-xp` | `0.0` | Minimum ML xP |
-| `--limit`, `-l` | `20` | Max rows to display |
+Read the latest published plan and Worker health. Takes no options.
 
 ```bash
-fplbot ml-predict --min-xp 4.0 --limit 25
+fplbot agent status
 ```
 
-If models are missing, run `fplbot train-ml` first.
+## Authentication
+
+The write endpoint (`POST /api/plan`) is optionally protected by a shared
+secret. Set the `FPLBOT_API_TOKEN` environment variable (and configure it as a
+Worker secret via `wrangler secret put FPLBOT_API_TOKEN`) to require
+`Authorization: Bearer <token>` on write requests. The CLI sends this header
+automatically when the variable is set.
 
 ## Using the Python API directly
 
-The CLI wraps the same functions you can import in a notebook or script:
+The CLI wraps functions you can import in a notebook or script:
 
 ```python
 from fplbot.core.models import Player
 from fplbot.data.fetcher import fetch_players
-from fplbot.optimize.single_period import solve_single_period
-from fplbot.optimize.multi_gw import solve_multi_gameweek
-from fplbot.transfers import recommend_transfers
 
-players = fetch_players()
-result = solve_single_period(budget=100.0, players=players, solver="cbc")
-print(result.total_expected_points, [p.web_name for p in result.starting_11])
-
-plan = solve_multi_gameweek(horizon=3, budget=100.0, players=players)
-for gw in plan.horizon:
-    print(gw.gameweek, gw.expected_points, gw.chip)
+players = fetch_players()  # list[Player], live FPL data
 ```
 
-Pass `players` explicitly to avoid network calls in unit tests; see [Testing locally](testing.md).
+Pass `players` explicitly to avoid network calls in unit tests; see
+[Testing locally](testing.md).

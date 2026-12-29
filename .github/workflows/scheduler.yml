@@ -27,14 +27,15 @@ jobs:
           pip install playwright
           playwright install chromium
 
-      - name: Run the FPL agent (dry-run by default)
+      - name: Run the FPL agent and publish the plan
         env:
           FPL_ENTRY_ID: ${{ secrets.FPL_ENTRY_ID }}
+          FPLBOT_API_TOKEN: ${{ secrets.FPLBOT_API_TOKEN }}
         run: |
           if [ -n "${FPL_ENTRY_ID}" ]; then
-            python -m fplbot.agent.orchestrator --entry-id "${FPL_ENTRY_ID}"
+            python -m fplbot.cli.main agent plan --entry-id "${FPL_ENTRY_ID}" --confirm
           else
-            python -m fplbot.agent.orchestrator
+            python -m fplbot.cli.main agent plan --confirm
           fi
 
       - name: Upload plan artifacts

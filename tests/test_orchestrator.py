@@ -1,15 +1,20 @@
 """Tests for the agent orchestrator (Day 15).
 
 Pure functions only — no network, no browser. Verifies gameweek parsing,
-team lookup, and weekly plan assembly.
+team lookup, weekly plan assembly, and idempotent skip behavior.
 """
 
 from __future__ import annotations
+
+import json
+from pathlib import Path
 
 import pytest
 
 from fplbot.agent.chip_agent import ChipDecision
 from fplbot.agent.orchestrator import (
+    LAST_RUN,
+    Orchestrator,
     _current_and_next_gameweek,
     _teams_lookup,
     assemble_weekly_plan,
@@ -101,7 +106,13 @@ def test_main_treats_empty_entry_id_as_omitted(
             return type(
                 "Draft",
                 (),
-                {"gameweek": 17, "chip": None, "captain": None, "transfers": []},
+                {
+                    "gameweek": 17,
+                    "kind": "plan",
+                    "chip": None,
+                    "captain": None,
+                    "transfers": [],
+                },
             )()
 
     monkeypatch.setattr(orch_mod, "Orchestrator", FakeOrchestrator)
@@ -112,3 +123,144 @@ def test_main_treats_empty_entry_id_as_omitted(
 
     assert orch_mod.main(["--entry-id", "12345", "--gameweek", "18"]) == 0
     assert seen == {"entry_id": 12345, "gameweek": 18}
+
+
+def test_skip_draft_is_idempotent(tmp_path: Path, monkeypatch) -> None:
+    """_last_draft() returns a no-op draft marked as an idempotent skip."""
+    from fplbot.agent import orchestrator as orch_mod
+
+    # Point LAST_RUN at a temp file so repo state is not touched.
+    last_run = tmp_path / "last_run.json"
+    last_run.write_text(json.dumps({
+        "last_run": "2026-12-24T13:16:13Z",
+        "gameweek": 17,
+        "decisions": {"gameweek": 17},
+    }))
+    monkeypatch.setattr(orch_mod, "LAST_RUN", last_run)
+
+    from fplbot.agent.orchestrator import Orchestrator
+    orch = Orchestrator(entry_id=None)
+    draft = orch._last_draft()
+    assert draft.kind == "skip"
+    assert draft.rationale_summary == "hold: idempotent skip (gameweek already processed)"
+    assert draft.chip.chip is None
+    assert draft.captain is None
+    assert draft.transfers == []
+    assert draft.gameweek == 17
+
+
+def test_run_skips_already_processed_gameweek(tmp_path: Path, monkeypatch) -> None:
+    """Running an already-processed GW returns skip draft and journals it (no last_run overwrite)."""
+    from fplbot.agent import orchestrator as orch_mod
+
+    last_run = tmp_path / "last_run.json"
+    journal = tmp_path / "journal.md"
+    monkeypatch.setattr(orch_mod, "LAST_RUN", last_run)
+    monkeypatch.setattr(orch_mod, "JOURNAL", journal)
+
+    # Simulate last_run.json already having GW17 processed.
+    last_run.write_text(json.dumps({
+        "last_run": "2026-12-24T13:16:13Z",
+        "gameweek": 17,
+        "decisions": {"gameweek": 17},
+    }))
+
+    from fplbot.agent.orchestrator import Orchestrator
+    orch = Orchestrator(entry_id=None)
+    draft = orch.run(gameweek=17)
+    assert draft.kind == "skip"
+    assert draft.rationale_summary == "hold: idempotent skip (gameweek already processed)"
+    assert draft.chip.chip is None
+
+    # last_run must NOT be overwritten by the skip (publisher invariant).
+    assert json.loads(last_run.read_text())["gameweek"] == 17
+
+    # Journal should contain the skip entry.
+    journal_text = journal.read_text()
+    assert "Gameweek 17" in journal_text
+    assert "idempotent skip" not in journal_text.lower()  # journal records facts, not skip label
+
+
+def test_dry_run_does_not_mark_gameweek_processed(tmp_path: Path, monkeypatch) -> None:
+    """A dry-run must not mark a gameweek as processed (so --confirm still publishes)."""
+    from fplbot.agent import orchestrator as orch_mod
+    from fplbot.agent.fixtures import FixtureMatrix
+    from fplbot.agent.guardrails import Guardrails
+    from fplbot.agent.transfer_plan import TransferDecision
+
+    last_run = tmp_path / "last_run.json"
+    journal = tmp_path / "journal.md"
+    plan_json = tmp_path / "plan.json"
+    plan_md = tmp_path / "plan.md"
+    monkeypatch.setattr(orch_mod, "LAST_RUN", last_run)
+    monkeypatch.setattr(orch_mod, "JOURNAL", journal)
+    monkeypatch.setattr(orch_mod, "PLAN_JSON", plan_json)
+    monkeypatch.setattr(orch_mod, "PLAN_MD", plan_md)
+    # GW16 processed; GW17 not yet.
+    last_run.write_text(json.dumps({
+        "last_run": "2026-12-24T13:16:13Z",
+        "gameweek": 16,
+        "decisions": {"gameweek": 16},
+    }))
+
+    def fake_observe():
+        bootstrap = {
+            "events": [
+                {"id": 16, "is_current": True, "deadline_time": "2026-12-19T11:00:00Z"},
+                {"id": 17, "is_next": True, "deadline_time": "2026-12-26T11:00:00Z"},
+            ],
+            "teams": [],
+        }
+        return bootstrap, [], FixtureMatrix([])
+
+    def fake_orient(bootstrap, current_gw):
+        return {
+            "gameweek": current_gw,
+            "deadline": "2026-12-26T11:00:00Z",
+            "session_available": False,
+            "squad": [],
+            "bank": 100.0,
+            "free_transfers": 2,
+            "chips_remaining": [],
+            "chips_used": [],
+            "placeholder": True,
+        }
+
+    def fake_decide(matrix, bootstrap, state):
+        td = TransferDecision(
+            action="HOLD",
+            transfers=[],
+            plan=None,
+            hit_cost=0,
+            expected_gain_2gw=0.0,
+            reason="hold: no change justified",
+        )
+        return None, td, []
+
+    from fplbot.agent.orchestrator import Orchestrator
+    # Dry-run: computes a substantive plan but must not mark GW17 processed,
+    # and must not write plan.json / plan.md.
+    orch = Orchestrator(entry_id=None, guardrails=Guardrails(dry_run=True, confirm=False))
+    monkeypatch.setattr(orch, "observe", fake_observe)
+    monkeypatch.setattr(orch, "orient", fake_orient)
+    monkeypatch.setattr(orch, "decide", fake_decide)
+    draft = orch.run(gameweek=17)
+    assert draft.kind == "plan"  # not a skip
+    assert json.loads(last_run.read_text())["gameweek"] == 16  # unchanged
+    assert not plan_json.exists()  # dry-run wrote no artifacts
+    assert not plan_md.exists()
+
+    # Confirm-run: GW17 now gets processed (not skipped).
+    orch2 = Orchestrator(entry_id=None, guardrails=Guardrails(dry_run=False, confirm=True))
+    monkeypatch.setattr(orch2, "observe", fake_observe)
+    monkeypatch.setattr(orch2, "orient", fake_orient)
+    monkeypatch.setattr(orch2, "decide", fake_decide)
+    draft2 = orch2.run(gameweek=17)
+    assert draft2.kind == "plan"
+    assert json.loads(last_run.read_text())["gameweek"] == 17
+    assert plan_json.exists() and plan_md.exists()
+
+    # Re-run: idempotent skip, last_run untouched.
+    draft3 = orch2.run(gameweek=17)
+    assert draft3.kind == "skip"
+    assert json.loads(last_run.read_text())["gameweek"] == 17

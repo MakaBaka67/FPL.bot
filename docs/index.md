@@ -12,19 +12,19 @@ Welcome! FPL.bot helps you build Fantasy Premier League squads with a mixed-inte
 
 - [Configuration](configuration.md) — environment variables, caching, optional Cloudflare Worker URL.
 - [Architecture](architecture.md) — how the Python package, Worker, and dashboard fit together.
-- [Deployment](deployment.md) — free-tier Cloudflare Worker and Pages deployment.
-- [Contributing](../CONTRIBUTING.md) — how to set up a dev environment and submit changes.
+- [Deployment](deployment.md) — free-tier Cloudflare Worker deployment.
+- [Runbook](docs/runbook.md) — local cron + GitHub Actions scheduler.
 
 ## At a glance
 
 ```bash
 pip install -e .
-fplbot optimize --single --budget 100      # best XI + bench for the next gameweek
-fplbot optimize --horizon 3                # multi-gameweek transfers & chips plan
-fplbot players --position MID --limit 10   # filter players by price/xP/position
-fplbot transfers                           # weekly transfer suggestions (demo squad)
-fplbot draft --teams 10 --my-team 3        # snake-draft recommendations
-fplbot ml-predict --limit 20               # ML expected-points table
+fplbot draft --budget 100        # optimal draft squad
+fplbot transfers 17              # transfer recommendations for a gameweek
+fplbot chips                     # chip-timing optimization
+fplbot captain 17                # captain recommendation
+fplbot full 17 --budget 100      # full end-to-end agent workflow
+fplbot agent plan --gameweek 17 --confirm   # publish plan to the Worker
 ```
 
 ## Need help?

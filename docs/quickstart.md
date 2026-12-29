@@ -37,7 +37,7 @@ Verify the installation:
 
 ```bash
 fplbot --help
-make test                        # 34 tests, no network needed
+make test                        # 115 tests, no network needed
 ```
 
 > **If you moved the repo folder after creating `.venv`:** virtual environments store absolute paths. Recreate `.venv` (`python3 -m venv .venv`) if `fplbot` fails with a "bad interpreter" error.
@@ -47,38 +47,26 @@ make test                        # 34 tests, no network needed
 Each command fetches live data from the official FPL API (`bootstrap-static` / `fixtures`) and caches responses in `.cache/` for one hour.
 
 ```bash
-# See what data is available
-fplbot gameweeks
-fplbot fixtures
-fplbot players --position MID --max-price 8.0 --min-xp 4.0 --limit 15
+# Build an optimal draft squad for the next gameweek
+fplbot draft --budget 100
 
-# Solve the best 15-man squad + Starting XI for the next gameweek
-fplbot optimize --single --budget 100
+# Recommend transfers for a gameweek
+fplbot transfers 17
 
-# Plan 3 gameweeks ahead (transfers, captaincy, chips)
-fplbot optimize --horizon 3 --budget 100 --time-limit 60
+# Optimize chip timing across the season
+fplbot chips
+
+# Recommend a captain for a gameweek
+fplbot captain 17
+
+# Full end-to-end agent workflow (draft + transfers + chips + captain)
+fplbot full 17 --budget 100
+
+# Run the agent and publish the plan to the public Worker
+fplbot agent plan --gameweek 17 --confirm
 ```
 
-The single-gameweek optimizer maximizes expected points (`ep_next`) subject to FPL rules: 15 players (2 GK, 5 DEF, 5 MID, 3 FWD), a valid 11-player formation, and a £100m budget by default. It prints the captain, vice-captain, Starting XI, and bench.
-
-## 4. Try the extra features
-
-```bash
-# Transfer suggestions (demo: uses the first 15 players as a placeholder squad)
-fplbot transfers --horizon 3 --max-transfers 2
-
-# Snake draft simulator with value-over-replacement (VORP) picks
-fplbot draft --teams 10 --my-team 3 --rounds 15
-
-# Train local ML models (saves to models/) and view predictions
-fplbot train-ml
-fplbot ml-predict --limit 20
-
-# Let the optimizer use ML xP instead of FPL's ep_next
-fplbot optimize --single --use-ml
-```
-
-> **About ML models:** `train-ml` trains on current-season FPL data using `ep_next` as the target proxy; it is an experimental feature, not a replacement for FPL's projections. Trained `.pkl`/`.onnx` files are git-ignored. To export ONNX models, install the `ml` extra first (`pip install -e ".[ml]"`).
+Each command fetches live data from the official FPL API (`bootstrap-static` / `fixtures`) and caches responses in `.cache/` for one hour. The agent is recommend-first: use `--confirm` to publish the plan to the Worker.
 
 ## 5. Optional: configure `.env`
 
@@ -103,8 +91,7 @@ make dashboard-dev
 | "bad interpreter" when running `fplbot` | The `.venv` path changed; recreate the virtualenv |
 | Network / timeout errors from FPL API | Retry later; the FPL API can be rate-limited or unavailable during deadlines. If `FPLBOT_WORKER_URL` is set and unreachable, the client automatically falls back to the direct API |
 | Stale player prices | Delete `.cache/bootstrap-static.json` to force a fresh fetch |
-| `fplbot ml-predict` says "Run 'fplbot train-ml' first" | Train the models locally first (`fplbot train-ml`) |
-| Solver takes too long | Lower `--horizon` or `--time-limit`, e.g. `fplbot optimize --horizon 2 --time-limit 30` |
+| Solver takes too long | N/A — the CLI uses the agent workflow; see the agent docs |
 | Dashboard shows "—" / health check fails | Check that the Worker URL is reachable and CORS is enabled (the Worker sets `Access-Control-Allow-Origin: *`) |
 
-Next: [CLI reference](cli-reference.md) · [Testing locally](testing.md) · [Contributing](../CONTRIBUTING.md)
+Next: [CLI reference](cli-reference.md) · [Testing locally](testing.md)

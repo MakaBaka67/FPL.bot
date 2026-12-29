@@ -56,7 +56,7 @@ curl -s https://fplbot-dashboard.fpl-bot.workers.dev/agent-network.json
 export CLOUDFLARE_API_TOKEN="$(cat ~/.config/fplbot/cf_token)"
 
 # Worker
-cd /home/kish/Documents/projects/competitions/fpl-bot-agentic-web-challenge
+cd <repo-root>
 npx wrangler deploy
 
 # Dashboard (Workers Static Assets)

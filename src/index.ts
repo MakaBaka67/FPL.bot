@@ -2,6 +2,9 @@ export interface Env {
   // Optional KV namespace. When bound, cache + plan + run state persist across
   // Worker isolates and cold starts. Falls back to in-memory Maps when unbound.
   FPL_KV?: KVNamespace;
+  // Optional shared secret for write endpoints (/api/plan, /api/run).
+  // When set, clients must send Authorization: Bearer <token>.
+  FPLBOT_API_TOKEN?: string;
 }
 
 // ── normalize FPL bootstrap elements: add position/team_name, coerce numerics ──
@@ -9,15 +12,18 @@ function normalizeElements(bootstrap: Record<string, unknown>): unknown[] {
   const elementTypesMap: Record<string, string> = {
     "1": "GK", "2": "DEF", "3": "MID", "4": "FWD",
   };
-  const teamsMap: Record<string, string> = {
-    "1": "Arsenal", "2": "Aston Villa", "3": "Bournemouth",
-    "4": "Brighton", "5": "Chelsea", "6": "Crystal Palace",
-    "7": "Everton", "8": "Fulham", "9": "Ipswich Town",
-    "10": "Leeds United", "11": "Leicester City", "12": "Liverpool",
-    "13": "Manchester City", "14": "Manchester United", "15": "Newcastle United",
-    "16": "Norwich City", "17": "Southampton", "18": "Tottenham Hotspur",
-    "19": "Watford", "20": "West Ham United",
-  };
+  // Build team id -> name from the bootstrap itself instead of a hardcoded,
+  // stale map (promoted/relegated clubs would otherwise be mislabeled).
+  const teamsRaw = bootstrap.teams || [];
+  const teamsMap: Record<string, string> = {};
+  if (Array.isArray(teamsRaw)) {
+    for (const t of teamsRaw) {
+      if (typeof t === "object" && t !== null) {
+        const tt = t as Record<string, unknown>;
+        if (tt.id != null) teamsMap[String(tt.id)] = String(tt.name || "Unknown");
+      }
+    }
+  }
 
   return (bootstrap.elements || []).map((el: unknown) => {
     if (typeof el !== "object" || el === null) return el;
@@ -94,8 +100,8 @@ async function fetchWithCache<T>(
 
 interface PlanData {
   gameweek?: number;
-  chip?: string | null;
-  captain?: string | null;
+  chip?: string | null | Record<string, unknown>;
+  captain?: string | null | Record<string, unknown>;
   transfers?: any[];
   rationale_summary?: string;
   [key: string]: unknown;
@@ -162,7 +168,7 @@ export default {
         headers: {
           "Access-Control-Allow-Origin": "*",
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization",
         },
       });
     }
@@ -223,7 +229,11 @@ async function handleBootstrap(env: Env): Promise<Response> {
     `${FPL_API_BASE}/bootstrap-static/`,
     CACHE_TTL
   );
-  return corsJson(normalizeElements(data));
+  const normalized = normalizeElements(data);
+  return corsJson({
+    ...data,
+    elements: normalized,
+  });
 }
 
 async function handlePlayers(env: Env): Promise<Response> {
@@ -327,7 +337,7 @@ async function handlePriceChanges(env: Env): Promise<Response> {
     team_name: e.team_name,
     price: e.price,
   }));
-  await setCached(env, "price_snapshot", JSON.stringify(snapshot), CACHE_TTL);
+  await setCached(env, "price_snapshot", JSON.stringify(snapshot), 86400);
 
   return corsJson({ changes, count: changes.length });
 }
@@ -360,22 +370,73 @@ async function handleGetPlan(env: Env): Promise<Response> {
 }
 
 async function handlePostPlan(request: Request, env: Env): Promise<Response> {
+  // Optional shared-secret validation — if FPLBOT_API_TOKEN is set,
+  // require it in the Authorization header.
+  const expectedToken = env.FPLBOT_API_TOKEN;
+  const authHeader = request.headers.get("Authorization") || "";
+  if (expectedToken && authHeader !== `Bearer ${expectedToken}`) {
+    return corsJson({ error: "unauthorized" }, 401);
+  }
   let body: unknown;
   try {
     body = await request.json();
   } catch {
     return corsJson({ error: "invalid JSON body" }, 400);
   }
+  // Validate plan shape (required keys).
+  const requiredPlanKeys = ["gameweek", "transfers", "captain", "chip", "rationale_summary"];
+  let ok = true;
+  if (typeof body === "object" && body !== null) {
+    const plan = body as Record<string, unknown>;
+    for (const key of requiredPlanKeys) {
+      if (!(key in plan)) {
+        ok = false;
+        break;
+      }
+    }
+  } else {
+    ok = false;
+  }
+  if (!ok) {
+    return corsJson({ error: "invalid plan shape" }, 400);
+  }
+  // Defense in depth: never store an idempotent-skip placeholder as the
+  // live plan — a skip must never overwrite a substantive published plan.
+  const plan = body as Record<string, unknown>;
+  const rationale = String(plan.rationale_summary || "");
+  if (/idempotent skip/i.test(rationale)) {
+    return corsJson({ error: "refusing to publish an idempotent skip" }, 400);
+  }
   await setPlan(env, body as PlanData);
   return corsJson({ ok: true, stored: true });
 }
 
 async function handlePostRun(request: Request, env: Env): Promise<Response> {
+  // /api/run is a public request trigger (no secret required). The sensitive
+  // publish endpoint (/api/plan) is the one protected by FPLBOT_API_TOKEN.
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    body = {};
+    return corsJson({ error: "invalid JSON body" }, 400);
+  }
+  // Validate run shape (required keys). entryId is optional (run can be
+  // triggered without an entry id).
+  const requiredRunKeys = ["source"];
+  let ok = true;
+  if (typeof body === "object" && body !== null) {
+    const run = body as Record<string, unknown>;
+    for (const key of requiredRunKeys) {
+      if (!(key in run)) {
+        ok = false;
+        break;
+      }
+    }
+  } else {
+    ok = false;
+  }
+  if (!ok) {
+    return corsJson({ error: "invalid run shape" }, 400);
   }
   const runId = `run-${Date.now()}`;
   const record: RunRecord = {

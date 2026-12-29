@@ -39,15 +39,15 @@ from KV.**
 | Axis | Local engine + Pages/Worker front | Worker-only |
 |---|---|---|
 | MILP / ML | Full: mip/CBC + scikit-learn run as-is | Not viable: native extensions can't run on Workers |
-| Public interface | Pages dashboard = agentic site | Natural fit, but no engine behind it |
-| Challenge conformance | Descriptor + runtime + interface all on Pages; engine callable via Worker API | Descriptor trivially hosted; conformance incomplete without agent computation |
+| Public interface | Workers dashboard (static assets) = agentic site | Natural fit, but no engine behind it |
+| Challenge conformance | Descriptor + runtime + interface all on Workers; engine callable via Worker API | Descriptor trivially hosted; conformance incomplete without agent computation |
 | Scheduling | Local cron / GitHub Actions cron | Worker Cron Triggers (but nothing heavy to schedule) |
 
 ## Conformance package (public URL)
 
 | Requirement | Where it lives |
 |---|---|
-| `agent-network.json` | Root of the repo, served from Pages (public URL) |
+| `agent-network.json` | Root of the repo, served from the dashboard Worker (public URL) |
 | Browser runtime | Dashboard agent interface page (JS client calling the Worker API) |
 | Interaction interface | Same page: view latest plan, trigger/read a run via Worker API |
 | Plan artifact | Worker KV, served at `/api/plan`, pushed by the local `publish` step |

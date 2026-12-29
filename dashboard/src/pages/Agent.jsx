@@ -1,14 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card } from '../components/Card';
-import { api, WORKER_URL } from '../lib/api';
-import {
-  Activity,
-  Bot,
-  ShieldCheck,
-  Clock,
-  RefreshCw,
-  TrendingUp,
-} from 'lucide-react';
+import { WORKER_URL } from '../lib/api';
+import { Activity, Bot, ShieldCheck, Clock } from 'lucide-react';
 
 const WORKER_PLAN = `${WORKER_URL}/api/plan`;
 
@@ -17,7 +10,6 @@ export function AgentPage() {
   const [plan, setPlan] = useState(null);
   const [run, setRun] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [polling, setPolling] = useState(false);
   const [error, setError] = useState(null);
 
   // Load the public agent-network descriptor (conformance requirement).
@@ -25,35 +17,30 @@ export function AgentPage() {
     fetch('/agent-network.json')
       .then((r) => (r.ok ? r.json() : null))
       .then(setDescriptor)
-      .catch(() => setError(null));
+      .catch((err) => setError(`Failed to load agent descriptor: ${err.message}`));
   }, []);
 
   // Load the latest published plan from the Worker.
   useEffect(() => {
     let cancelled = false;
     fetch(WORKER_PLAN)
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) {
+          if (r.status === 404) {
+            return null;
+          }
+          throw new Error(`Worker returned ${r.status}`);
+        }
+        return r.json();
+      })
       .then((data) => {
         if (!cancelled) setPlan(data);
       })
-      .catch(() => setError(null));
+      .catch((err) => setError(`Failed to load plan: ${err.message}`));
     return () => {
       cancelled = true;
     };
   }, []);
-
-  const fetchRunStatus = (id) => {
-    fetch(`${WORKER_URL}/api/run/${id}`)
-      .then((r) => r.json())
-      .then((data) => {
-        setRun(data);
-        if (data.status !== 'queued' && data.status !== 'running') {
-          setPolling(false);
-        } else {
-          setTimeout(() => fetchRunStatus(id), 2000);
-        }
-      });
-  };
 
   const handleRun = async () => {
     setLoading(true);
@@ -66,13 +53,10 @@ export function AgentPage() {
       });
       const data = await resp.json();
       if (data.ok) {
-        setRun({ id: data.runId, status: 'queued' });
-        setPolling(true);
-        // Honest: the run is queued for the daily scheduler; no fake polling.
-        // Show a single status check then stop.
-        fetch(`${WORKER_URL}/api/run/${data.runId}`)
-          .then((r) => r.json())
-          .then((data) => setRun(data));
+        // The run request is logged. The scheduled agent publishes a fresh
+        // plan each day (~09:00 UTC); this endpoint does not process runs
+        // in real time, so we do not fake polling.
+        setRun({ id: data.runId, status: 'logged' });
       } else {
         setError(data.error || 'Run request failed');
       }
@@ -86,6 +70,31 @@ export function AgentPage() {
   const agents = descriptor?.agents || [];
   const manager = agents.find((a) => a.type === 'manager');
   const specialists = agents.filter((a) => a.type === 'specialist');
+
+  // Render a human-readable plan summary from the plan object.
+  function planSummary(plan) {
+    if (!plan) return null;
+    const gw = plan.gameweek || '—';
+    const chip = plan.chip && plan.chip.chip ? plan.chip.chip : (plan.chip ? 'hold' : null);
+    const captain = plan.captain && plan.captain.player ? plan.captain.player : null;
+    const transfers = plan.transfers || [];
+    const rationale = plan.rationale_summary || '—';
+    return (
+      <div className="space-y-3 text-sm">
+        <p><strong>Gameweek:</strong> {gw}</p>
+        <p>
+          <strong>Chip:</strong> {chip || 'Hold'}
+        </p>
+        <p>
+          <strong>Captain:</strong> {captain || 'none'}
+        </p>
+        <p>
+          <strong>Transfers:</strong> {transfers.length}
+        </p>
+        <p><strong>Rationale:</strong> {rationale}</p>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -151,28 +160,23 @@ export function AgentPage() {
           </span>
           <button
             onClick={handleRun}
-            disabled={loading || polling}
+            disabled={loading}
             className="btn-primary px-4 py-2 rounded"
           >
-            {loading
-              ? 'Submitting request…'
-              : polling
-              ? 'Request queued — scheduler processes ahead of deadline'
-              : 'Request a plan run'}
+            {loading ? 'Submitting request…' : 'Request a plan run'}
           </button>
         </div>
-        {polling && run && (
+        {run && (
           <div className="mb-4 p-3 rounded-lg bg-blue-50 text-blue-800 text-sm">
-            Run <code>{run.id}</code> — status: <b>{run.status}</b> (queued for daily scheduler)
+            Run <code>{run.id}</code> — logged. The scheduled agent publishes a
+            fresh plan each day (~09:00 UTC); refresh to see the latest plan.
           </div>
         )}
         {plan ? (
-          <div className="bg-slate-50 rounded p-4 text-sm font-mono overflow-x-auto">
-            <pre>{JSON.stringify(plan, null, 2)}</pre>
-          </div>
+          <div>{planSummary(plan)}</div>
         ) : (
-          <p className="text-slate-500">No plan published yet. Trigger a run or publish
-            one via the local engine.</p>
+          <p className="text-slate-500">No plan published yet.{' '}
+            Trigger a run or publish one via the local engine.</p>
         )}
       </Card>
 
