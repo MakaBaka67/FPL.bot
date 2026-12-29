@@ -11,6 +11,7 @@ Provides commands for running the autonomous FPL agent:
 from __future__ import annotations
 
 import os
+
 import requests
 import typer
 from rich.console import Console
@@ -46,7 +47,9 @@ def draft(
     console.print(f"[bold]Total Cost:[/bold] £{result['total_cost']}m")
     console.print(f"[bold]Captain:[/bold] {result['captain']}")
     console.print(f"[bold]Vice-Captain:[/bold] {result['vice_captain']}")
-    console.print(f"[bold]Solver:[/bold] {result['solver_status']} ({result['solve_time_seconds']}s)")
+    console.print(
+        f"[bold]Solver:[/bold] {result['solver_status']} ({result['solve_time_seconds']}s)"
+    )
 
     table = Table(title="Optimal Squad")
     table.add_column("Player", style="cyan")
@@ -186,7 +189,10 @@ def full(
         gameweek=gameweek,
         max_transfers=2,
     )
-    console.print(f"  {len(transfer_result['transfers_in'])} IN / {len(transfer_result['transfers_out'])} OUT")
+    console.print(
+        f"  {len(transfer_result['transfers_in'])} IN / "
+        f"{len(transfer_result['transfers_out'])} OUT"
+    )
     console.print(f"  Expected Gain: {transfer_result['expected_points_gain']} EP")
 
     # Phase 3: Chips

@@ -383,7 +383,9 @@ class Orchestrator:
                             f"(£{t.cost_delta:+.1f})"
                         )
                     lines.append(f"- Hit cost: {transfer_decision.hit_cost} pts")
-                    lines.append(f"- Expected gain (2 GWs): {transfer_decision.expected_gain_2gw} EP")
+                    lines.append(
+                        f"- Expected gain (2 GWs): {transfer_decision.expected_gain_2gw} EP"
+                    )
                 else:
                     lines.append("- Hold (no change justified)")
                 lines.append("")
@@ -392,7 +394,9 @@ class Orchestrator:
                 lines.append(f"- {captain.player.web_name} (score {captain.score})")
                 lines.append(f"- {captain.rationale}")
                 lines.append("")
-            lines.append("> This is a recommendation. Review before making changes to your FPL team.")
+            lines.append(
+                "> This is a recommendation. Review before making changes to your FPL team."
+            )
             PLAN_MD.write_text("\n".join(lines))
 
         return draft

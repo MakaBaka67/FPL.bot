@@ -12,9 +12,12 @@ __all__ = [
     "transfer_agent",
     "chip_agent",
     "captain_agent",
+    "recommend_captain",
+    "optimize_chip_timing",
+    "recommend_transfers",
 ]
 
+from fplbot.agents.captain_agent import recommend_captain
+from fplbot.agents.chip_agent import optimize_chip_timing
 from fplbot.agents.draft_agent import draft_agent
 from fplbot.agents.transfer_agent import recommend_transfers
-from fplbot.agents.chip_agent import optimize_chip_timing
-from fplbot.agents.captain_agent import recommend_captain

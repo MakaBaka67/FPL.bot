@@ -6,10 +6,8 @@ from the FPL website via browser automation or direct API calls.
 
 from __future__ import annotations
 
-from typing import Optional
-
-from fplbot.data.fetcher import fetch_players, fetch_fixtures, fetch_gameweeks
-from fplbot.core.models import Player, Fixture
+from fplbot.core.models import Fixture, Player
+from fplbot.data.fetcher import fetch_fixtures, fetch_gameweeks, fetch_players
 
 
 def extract_players_from_api() -> list[Player]:
@@ -39,7 +37,8 @@ def extract_squad_from_browser(browser) -> list[dict]:
     Returns:
         list of player dicts in current squad.
     """
-    from fplbot.agents_web.fpl_navigation import extract_player_data
     import asyncio
+
+    from fplbot.agents_web.fpl_navigation import extract_player_data
 
     return asyncio.run(extract_player_data(browser))

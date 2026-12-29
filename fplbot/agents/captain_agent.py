@@ -6,15 +6,13 @@ recommend captain and vice-captain selections.
 
 from __future__ import annotations
 
-from typing import Optional
-
 from fplbot.core.models import Player
-from fplbot.data.fetcher import fetch_players, fetch_fixtures
+from fplbot.data.fetcher import fetch_fixtures, fetch_players
 
 
 def recommend_captain(
     gameweek: int,
-    all_players: Optional[list[Player]] = None,
+    all_players: list[Player] | None = None,
     top_n_alternatives: int = 5,
 ) -> dict:
     """Recommend captain and vice-captain for a gameweek.
@@ -70,7 +68,10 @@ def recommend_captain(
             "captain_score": round(captain_score, 2),
             "expected_points": round(p.ep_next * 3.0, 1),  # Captain = 3x points
             "ownership": p.selected_by_percent,
-            "rationale": f"Form {p.form:.1f} + fixture {team_difficulty}/5 + ownership {p.selected_by_percent:.0f}%",
+            "rationale": (
+                f"Form {p.form:.1f} + fixture {team_difficulty}/5 "
+                f"+ ownership {p.selected_by_percent:.0f}%"
+            ),
         })
 
     # Sort by captain score descending

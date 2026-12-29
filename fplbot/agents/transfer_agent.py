@@ -6,10 +6,8 @@ transfer IN and OUT for upcoming gameweeks.
 
 from __future__ import annotations
 
-from typing import Optional
-
-from fplbot.core.models import Player, Fixture
-from fplbot.data.fetcher import fetch_players, fetch_fixtures
+from fplbot.core.models import Player
+from fplbot.data.fetcher import fetch_fixtures, fetch_players
 
 
 def recommend_transfers(
@@ -101,7 +99,10 @@ def recommend_transfers(
             "position": in_player.position,
             "price": in_player.price,
             "form": in_player.form,
-            "reason": f"Favorable fixture ({fixture_difficulty.get(in_player.team_id, 3)}/5) + good form",
+            "reason": (
+                f"Favorable fixture ({fixture_difficulty.get(in_player.team_id, 3)}/5) "
+                "+ good form"
+            ),
         })
 
         total_cost_delta += cost_delta

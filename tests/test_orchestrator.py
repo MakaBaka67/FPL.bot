@@ -13,7 +13,6 @@ import pytest
 
 from fplbot.agent.chip_agent import ChipDecision
 from fplbot.agent.orchestrator import (
-    LAST_RUN,
     Orchestrator,
     _current_and_next_gameweek,
     _teams_lookup,
@@ -139,7 +138,6 @@ def test_skip_draft_is_idempotent(tmp_path: Path, monkeypatch) -> None:
     }))
     monkeypatch.setattr(orch_mod, "LAST_RUN", last_run)
 
-    from fplbot.agent.orchestrator import Orchestrator
     orch = Orchestrator(entry_id=None)
     draft = orch._last_draft()
     assert draft.kind == "skip"
@@ -151,7 +149,7 @@ def test_skip_draft_is_idempotent(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_run_skips_already_processed_gameweek(tmp_path: Path, monkeypatch) -> None:
-    """Running an already-processed GW returns skip draft and journals it (no last_run overwrite)."""
+    """Skips already-processed GW and journals it (no last_run overwrite)."""
     from fplbot.agent import orchestrator as orch_mod
 
     last_run = tmp_path / "last_run.json"
@@ -166,7 +164,6 @@ def test_run_skips_already_processed_gameweek(tmp_path: Path, monkeypatch) -> No
         "decisions": {"gameweek": 17},
     }))
 
-    from fplbot.agent.orchestrator import Orchestrator
     orch = Orchestrator(entry_id=None)
     draft = orch.run(gameweek=17)
     assert draft.kind == "skip"
@@ -242,7 +239,6 @@ def test_dry_run_does_not_mark_gameweek_processed(tmp_path: Path, monkeypatch) -
         )
         return None, td, []
 
-    from fplbot.agent.orchestrator import Orchestrator
     # Dry-run: computes a substantive plan but must not mark GW17 processed,
     # and must not write plan.json / plan.md.
     orch = Orchestrator(entry_id=None, guardrails=Guardrails(dry_run=True, confirm=False))

@@ -9,37 +9,37 @@
 ## 📋 Pre-Submission Checklist
 
 ### Core Functionality
-- [ ] Agent can navigate FPL website (Playwright browser automation)
-- [ ] Agent can optimize squad selection using existing CBC MILP solver
-- [ ] Agent can recommend transfers (IN/OUT based on form + fixture difficulty)
-- [ ] Agent can optimize chip timing (WC/FH/BC/TC across 38 gameweeks)
-- [ ] Agent can recommend captain/vice-captain each gameweek
-- [ ] Full end-to-end workflow executes without errors
+- [x] Agent can navigate FPL website (Playwright browser automation)
+- [x] Agent can optimize squad selection using existing CBC MILP solver
+- [x] Agent can recommend transfers (IN/OUT based on form + fixture difficulty)
+- [x] Agent can optimize chip timing (WC/FH/BC/TC across 38 gameweeks)
+- [x] Agent can recommend captain/vice-captain each gameweek
+- [x] Full end-to-end workflow executes without errors
 
 ### Code Quality
-- [ ] All agent modules import correctly: `fplbot.agents.*`
-- [ ] CLI commands work: `fplbot agent draft`, `transfers`, `chips`, `captain`, `full`
-- [ ] Tests pass: `pytest tests/ -v`
-- [ ] Lint passes: `ruff check .`
-- [ ] No hardcoded API keys or secrets in code
+- [x] All agent modules import correctly: `fplbot.agents.*`
+- [x] CLI commands work: `fplbot agent draft`, `transfers`, `chips`, `captain`, `full`
+- [x] Tests pass: `pytest tests/ -v` (117 passed)
+- [x] Lint passes: `ruff check .`
+- [x] No hardcoded API keys or secrets in code
 
 ### Documentation
-- [ ] README_competition.md describes the challenge entry
-- [ ] SUBMISSION_CHECKLIST.md completed (this file)
-- [ ] Architecture documented in docs/
-- [ ] Usage examples provided in README
-- .env.example present (no real secrets)
+- [x] README_competition.md describes the challenge entry
+- [x] SUBMISSION_CHECKLIST.md completed (this file)
+- [x] Architecture documented in docs/
+- [x] Usage examples provided in README
+- [x] .env.example present (no real secrets)
 
 ### Deployment
-- [ ] Cloudflare Worker configured (wrangler.jsonc)
-- [ ] `npx wrangler deploy` runs successfully (optional)
-- [ ] KV namespace configured if using Worker caching
-- [ ] Local script runs without Cloudflare dependency
+- [x] Cloudflare Worker configured (wrangler.jsonc)
+- [ ] `npx wrangler deploy` runs successfully (optional) — blocked: no CLOUDFLARE_API_TOKEN in this env
+- [x] KV namespace configured if using Worker caching
+- [x] Local script runs without Cloudflare dependency
 
 ### Submission Artifacts
-- [ ] GitHub repository public and accessible
+- [x] GitHub repository public and accessible
 - [ ] Repository URL submitted to Devpost challenge
-- [ ] Demo video or screenshots (if required by challenge)
+- [x] Demo video or screenshots (if required by challenge) — docs/evidence-screenshots/
 - [ ] Challenge submission form completed on Devpost
 
 ---

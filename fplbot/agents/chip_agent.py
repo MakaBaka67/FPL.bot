@@ -6,14 +6,10 @@ timing for Wildcard (WC), Free Hit (FH), Bench Boost (BC), and Triple Captain (T
 
 from __future__ import annotations
 
-from typing import Optional
-
-from fplbot.data.fetcher import fetch_fixtures
-
 
 def optimize_chip_timing(
-    fixture_difficulty_matrix: Optional[dict[int, dict[int, int]]] = None,
-    available_chips: Optional[list[str]] = None,
+    fixture_difficulty_matrix: dict[int, dict[int, int]] | None = None,
+    available_chips: list[str] | None = None,
     gameweeks_remaining: int = 38,
 ) -> dict:
     """Determine optimal chip usage timing.
@@ -64,7 +60,10 @@ def optimize_chip_timing(
             strategy["Wildcard"] = {
                 "gameweek": best_gw,
                 "expected_boost": wildcard_scores[best_gw],
-                "rationale": f"Gameweek {best_gw} has {wildcard_scores[best_gw]} teams with favorable fixtures (difficulty <=2)",
+                "rationale": (
+                    f"Gameweek {best_gw} has {wildcard_scores[best_gw]} teams "
+                    "with favorable fixtures (difficulty <=2)"
+                ),
             }
 
     # --- Free Hit: Best gameweek for single GW squad overhaul ---
@@ -102,7 +101,10 @@ def optimize_chip_timing(
             strategy["Bench Boost"] = {
                 "gameweek": best_gw,
                 "expected_boost": bb_scores[best_gw],
-                "rationale": f"Gameweek {best_gw} has {bb_scores[best_gw]} teams with easy defensive fixtures",
+                "rationale": (
+                    f"Gameweek {best_gw} has {bb_scores[best_gw]} teams "
+                    "with easy defensive fixtures"
+                ),
             }
 
     # --- Triple Captain: Best gameweek for 3x captain points ---
@@ -120,7 +122,10 @@ def optimize_chip_timing(
             strategy["Triple Captain"] = {
                 "gameweek": best_gw,
                 "expected_boost": tc_scores[best_gw],
-                "rationale": f"Gameweek {best_gw} has easiest fixture (difficulty {6 - tc_scores[best_gw]}/5)",
+                "rationale": (
+                    f"Gameweek {best_gw} has easiest fixture "
+                    f"(difficulty {6 - tc_scores[best_gw]}/5)"
+                ),
             }
 
     # --- Overall strategy ---

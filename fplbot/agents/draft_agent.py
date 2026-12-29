@@ -6,16 +6,13 @@ optimal 15-player squad using your existing CBC MILP solver and ML predictions.
 
 from __future__ import annotations
 
-from typing import Optional
-
-from fplbot.data.fetcher import fetch_players
 from fplbot.optimize.single_period import solve_single_period
 
 
 def draft_agent(
     budget: float = 100.0,
     use_ml: bool = True,
-    horizon_gw: Optional[int] = None,
+    horizon_gw: int | None = None,
 ) -> dict:
     """Build optimal draft squad using existing optimizer.
 

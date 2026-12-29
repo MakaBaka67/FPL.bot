@@ -6,8 +6,6 @@ and extract data from the DOM.
 
 from __future__ import annotations
 
-from typing import Optional
-
 from fplbot.agents_web.playwright_client import FPLBrowser
 
 
@@ -16,7 +14,7 @@ async def navigate_to_homepage(browser: FPLBrowser) -> None:
     await browser.goto("https://fantasy.premierleague.com/")
 
 
-async def navigate_to_squad(browser: FPLBrowser, entry_id: Optional[int] = None) -> None:
+async def navigate_to_squad(browser: FPLBrowser, entry_id: int | None = None) -> None:
     """Navigate to the squad page.
 
     Args:
@@ -29,7 +27,7 @@ async def navigate_to_squad(browser: FPLBrowser, entry_id: Optional[int] = None)
     await browser.goto(url)
 
 
-async def navigate_to_transfers(browser: FPLBrowser, entry_id: Optional[int] = None) -> None:
+async def navigate_to_transfers(browser: FPLBrowser, entry_id: int | None = None) -> None:
     """Navigate to the transfers page."""
     if entry_id:
         url = f"https://fantasy.premierleague.com/entry/{entry_id}/transfers"
@@ -73,7 +71,11 @@ async def extract_player_data(browser: FPLBrowser) -> list[dict]:
             team = await team_el.text_content() if team_el else "Unknown"
 
             # Parse price (remove £ symbol)
-            price = float(price_text.replace("£", "").replace("m", "").strip()) if price_text else 0.0
+            price = (
+                float(price_text.replace("£", "").replace("m", "").strip())
+                if price_text
+                else 0.0
+            )
 
             players.append({
                 "name": name.strip() if name else "Unknown",
@@ -81,7 +83,7 @@ async def extract_player_data(browser: FPLBrowser) -> list[dict]:
                 "price": price,
                 "team": team.strip() if team else "Unknown",
             })
-        except Exception:
+        except Exception:  # noqa: PERF203 - per-element extraction can fail independently
             continue
 
     return players
@@ -89,7 +91,6 @@ async def extract_player_data(browser: FPLBrowser) -> list[dict]:
 
 async def _extract_via_api(browser: FPLBrowser) -> list[dict]:
     """Fallback: extract player data via FPL API endpoint."""
-    import json
 
     # Try to access the bootstrap-static API directly through the page context
     data = await browser.evaluate("""

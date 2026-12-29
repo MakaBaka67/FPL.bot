@@ -6,9 +6,7 @@ the Fantasy Premier League website autonomously.
 
 from __future__ import annotations
 
-from typing import Optional
-
-from playwright.async_api import async_playwright, Browser, BrowserContext, Page
+from playwright.async_api import Browser, BrowserContext, Page, async_playwright
 
 
 class FPLBrowser:
@@ -22,11 +20,11 @@ class FPLBrowser:
         self.headless = headless
         self.timeout = timeout
         self._playwright = None
-        self._browser: Optional[Browser] = None
-        self._context: Optional[BrowserContext] = None
-        self._page: Optional[Page] = None
+        self._browser: Browser | None = None
+        self._context: BrowserContext | None = None
+        self._page: Page | None = None
 
-    async def __aenter__(self) -> "FPLBrowser":
+    async def __aenter__(self) -> FPLBrowser:
         self._playwright = await async_playwright().start()
         self._browser = await self._playwright.chromium.launch(headless=self.headless)
         self._context = await self._browser.new_context(
@@ -60,7 +58,7 @@ class FPLBrowser:
         """Navigate to a URL."""
         await self.page.goto(url, wait_until=wait_until)
 
-    async def wait_for_selector(self, selector: str, timeout: Optional[int] = None) -> None:
+    async def wait_for_selector(self, selector: str, timeout: int | None = None) -> None:
         """Wait for a DOM element to appear."""
         await self.page.wait_for_selector(selector, timeout=timeout or self.timeout)
 
@@ -72,7 +70,7 @@ class FPLBrowser:
         """Fill an input field with value."""
         await self.page.fill(selector, value)
 
-    async def text_content(self, selector: str) -> Optional[str]:
+    async def text_content(self, selector: str) -> str | None:
         """Get text content of an element."""
         element = await self.page.query_selector(selector)
         if element:

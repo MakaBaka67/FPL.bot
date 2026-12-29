@@ -10,5 +10,5 @@ __all__ = [
     "navigate_to_squad",
 ]
 
+from fplbot.agents_web.fpl_navigation import extract_player_data, navigate_to_squad
 from fplbot.agents_web.playwright_client import FPLBrowser
-from fplbot.agents_web.fpl_navigation import navigate_to_squad, extract_player_data
