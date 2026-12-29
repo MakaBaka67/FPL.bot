@@ -94,7 +94,7 @@ def _filter_player_pool(
     squad_players = [p for p in players if p.id in current_squad_ids]
 
     others = [p for p in players if p.id not in current_squad_ids]
-    others.sort(key=lambda p: (p.ep_next or 0), reverse=True)
+    others.sort(key=lambda p: p.ep_next or 0, reverse=True)
 
     per_pos: dict[int, list[Player]] = {}
     for p in others:

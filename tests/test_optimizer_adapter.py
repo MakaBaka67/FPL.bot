@@ -51,14 +51,14 @@ FROZEN_SQUAD = [
     _p(11, "Mid D", "MID", 5.5, 4),
     _p(12, "Mid E", "MID", 5.0, 5),
     _p(13, "Fwd A", "FWD", 10.0, 6),
-    _p(14, "Fwd B", "FWD", 9.0, 3),   # team 3 (keeps team 1 at 3, team 2 at 3)
+    _p(14, "Fwd B", "FWD", 9.0, 3),  # team 3 (keeps team 1 at 3, team 2 at 3)
     _p(15, "Fwd C", "FWD", 8.0, 2),
 ]
 
 # --- Buy candidates (cheaper/higher-EP upgrades) ---------------------------
 BUY_CANDIDATES = [
-    _p(16, "Mid X", "MID", 7.0, 1, ep=6.0),   # upgrade over Mid D (5.5)
-    _p(17, "Fwd X", "FWD", 8.5, 3, ep=7.0),   # upgrade over Fwd C (8.0)
+    _p(16, "Mid X", "MID", 7.0, 1, ep=6.0),  # upgrade over Mid D (5.5)
+    _p(17, "Fwd X", "FWD", 8.5, 3, ep=7.0),  # upgrade over Fwd C (8.0)
 ]
 
 PRICE_MAP = {p.id: p.price for p in FROZEN_SQUAD} | {p.id: p.price for p in BUY_CANDIDATES}

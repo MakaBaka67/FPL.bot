@@ -57,22 +57,24 @@ def recommend_captain(
 
         captain_score = form_component + fixture_component + ownership_component
 
-        captain_candidates.append({
-            "player": p.web_name,
-            "team": p.team_name,
-            "position": p.position,
-            "price": p.price,
-            "form": p.form,
-            "fixture_difficulty": team_difficulty,
-            "selected_by_percent": p.selected_by_percent,
-            "captain_score": round(captain_score, 2),
-            "expected_points": round(p.ep_next * 3.0, 1),  # Captain = 3x points
-            "ownership": p.selected_by_percent,
-            "rationale": (
-                f"Form {p.form:.1f} + fixture {team_difficulty}/5 "
-                f"+ ownership {p.selected_by_percent:.0f}%"
-            ),
-        })
+        captain_candidates.append(
+            {
+                "player": p.web_name,
+                "team": p.team_name,
+                "position": p.position,
+                "price": p.price,
+                "form": p.form,
+                "fixture_difficulty": team_difficulty,
+                "selected_by_percent": p.selected_by_percent,
+                "captain_score": round(captain_score, 2),
+                "expected_points": round(p.ep_next * 3.0, 1),  # Captain = 3x points
+                "ownership": p.selected_by_percent,
+                "rationale": (
+                    f"Form {p.form:.1f} + fixture {team_difficulty}/5 "
+                    f"+ ownership {p.selected_by_percent:.0f}%"
+                ),
+            }
+        )
 
     # Sort by captain score descending
     captain_candidates.sort(key=lambda x: x["captain_score"], reverse=True)

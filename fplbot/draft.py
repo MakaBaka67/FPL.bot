@@ -57,7 +57,7 @@ def _replacement_value(
     needed = n_teams * n_per_team  # total spots at this position across league
 
     available = [p for p in players if p.element_type == pos_etype and p.id not in drafted_ids]
-    available.sort(key=lambda p: (p.ep_next or 0), reverse=True)
+    available.sort(key=lambda p: p.ep_next or 0, reverse=True)
 
     if len(available) > needed:
         return available[needed].ep_next or 0
@@ -128,7 +128,7 @@ def recommend_draft_pick(
 
         # Positional scarcity bonus: positions with fewer remaining good options
         pos_available = [a for a in available if a.position == pos]
-        pos_available.sort(key=lambda a: (a.ep_next or 0), reverse=True)
+        pos_available.sort(key=lambda a: a.ep_next or 0, reverse=True)
         scarcity_factor = 1.0 + max(0, (10 - len(pos_available))) * 0.05
 
         # Roster need multiplier based on roster construction rules

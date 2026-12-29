@@ -35,10 +35,13 @@ def test_current_and_next_gameweek() -> None:
 def test_teams_lookup() -> None:
     bootstrap = {
         "teams": [
-            {"id": 1, "name": "Arsenal",
-             "strength_defence_home": 4, "strength_defence_away": 3},
-            {"id": 2, "name": "Aston Villa",
-             "strength_defence_home": 3, "strength_defence_away": 5},
+            {"id": 1, "name": "Arsenal", "strength_defence_home": 4, "strength_defence_away": 3},
+            {
+                "id": 2,
+                "name": "Aston Villa",
+                "strength_defence_home": 3,
+                "strength_defence_away": 5,
+            },
         ]
     }
     lookup = _teams_lookup(bootstrap)
@@ -69,14 +72,20 @@ def test_assemble_weekly_plan_transfers_only() -> None:
 
 def test_assemble_weekly_plan_with_chip_and_captain() -> None:
     chip = ChipDecision(
-        chip="Free Hit", gameweek=20, why="blank gameweek",
-        expected_value=55.0, baseline_value=50.0, uplift=5.0,
+        chip="Free Hit",
+        gameweek=20,
+        why="blank gameweek",
+        expected_value=55.0,
+        baseline_value=50.0,
+        uplift=5.0,
         option_value_note="",
     )
+
     class FakePick:
         player = type("P", (), {"web_name": "Haaland"})()
         score = 9.0
         rationale = "form x fixture x opposition"
+
     draft = assemble_weekly_plan(
         gameweek=20,
         transfer_decision=None,
@@ -131,11 +140,15 @@ def test_skip_draft_is_idempotent(tmp_path: Path, monkeypatch) -> None:
 
     # Point LAST_RUN at a temp file so repo state is not touched.
     last_run = tmp_path / "last_run.json"
-    last_run.write_text(json.dumps({
-        "last_run": "2026-12-24T13:16:13Z",
-        "gameweek": 17,
-        "decisions": {"gameweek": 17},
-    }))
+    last_run.write_text(
+        json.dumps(
+            {
+                "last_run": "2026-12-24T13:16:13Z",
+                "gameweek": 17,
+                "decisions": {"gameweek": 17},
+            }
+        )
+    )
     monkeypatch.setattr(orch_mod, "LAST_RUN", last_run)
 
     orch = Orchestrator(entry_id=None)
@@ -158,11 +171,15 @@ def test_run_skips_already_processed_gameweek(tmp_path: Path, monkeypatch) -> No
     monkeypatch.setattr(orch_mod, "JOURNAL", journal)
 
     # Simulate last_run.json already having GW17 processed.
-    last_run.write_text(json.dumps({
-        "last_run": "2026-12-24T13:16:13Z",
-        "gameweek": 17,
-        "decisions": {"gameweek": 17},
-    }))
+    last_run.write_text(
+        json.dumps(
+            {
+                "last_run": "2026-12-24T13:16:13Z",
+                "gameweek": 17,
+                "decisions": {"gameweek": 17},
+            }
+        )
+    )
 
     orch = Orchestrator(entry_id=None)
     draft = orch.run(gameweek=17)
@@ -199,11 +216,15 @@ def test_dry_run_does_not_mark_gameweek_processed(tmp_path: Path, monkeypatch) -
     monkeypatch.setattr(orch_mod, "PLAN_JSON", plan_json)
     monkeypatch.setattr(orch_mod, "PLAN_MD", plan_md)
     # GW16 processed; GW17 not yet.
-    last_run.write_text(json.dumps({
-        "last_run": "2026-12-24T13:16:13Z",
-        "gameweek": 16,
-        "decisions": {"gameweek": 16},
-    }))
+    last_run.write_text(
+        json.dumps(
+            {
+                "last_run": "2026-12-24T13:16:13Z",
+                "gameweek": 16,
+                "decisions": {"gameweek": 16},
+            }
+        )
+    )
 
     def fake_observe():
         bootstrap = {

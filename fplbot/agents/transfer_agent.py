@@ -29,9 +29,7 @@ def recommend_transfers(
         and wildcard_recommendation.
     """
     upcoming_fixtures = fetch_fixtures()
-    upcoming_gw_fixtures = [
-        f for f in upcoming_fixtures if f.gameweek == gameweek
-    ]
+    upcoming_gw_fixtures = [f for f in upcoming_fixtures if f.gameweek == gameweek]
 
     # Build fixture difficulty lookup: team_id -> difficulty (1=easiest, 5=hardest)
     fixture_difficulty: dict[int, int] = {}
@@ -84,26 +82,30 @@ def recommend_transfers(
 
         expected_gain = in_player.form - out_player.form + (out_score - in_score) * 0.5
 
-        transfers_out.append({
-            "player": out_player.web_name,
-            "team": out_player.team_name,
-            "position": out_player.position,
-            "price": out_player.price,
-            "form": out_player.form,
-            "reason": f"Difficult fixture ({fixture_difficulty.get(out_player.team_id, 3)}/5)",
-        })
+        transfers_out.append(
+            {
+                "player": out_player.web_name,
+                "team": out_player.team_name,
+                "position": out_player.position,
+                "price": out_player.price,
+                "form": out_player.form,
+                "reason": f"Difficult fixture ({fixture_difficulty.get(out_player.team_id, 3)}/5)",
+            }
+        )
 
-        transfers_in.append({
-            "player": in_player.web_name,
-            "team": in_player.team_name,
-            "position": in_player.position,
-            "price": in_player.price,
-            "form": in_player.form,
-            "reason": (
-                f"Favorable fixture ({fixture_difficulty.get(in_player.team_id, 3)}/5) "
-                "+ good form"
-            ),
-        })
+        transfers_in.append(
+            {
+                "player": in_player.web_name,
+                "team": in_player.team_name,
+                "position": in_player.position,
+                "price": in_player.price,
+                "form": in_player.form,
+                "reason": (
+                    f"Favorable fixture ({fixture_difficulty.get(in_player.team_id, 3)}/5) "
+                    "+ good form"
+                ),
+            }
+        )
 
         total_cost_delta += cost_delta
         total_expected_gain += expected_gain

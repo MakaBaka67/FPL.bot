@@ -131,11 +131,7 @@ class FixtureMatrix:
         all_gws = sorted(self._all_gameweeks)
         result: dict[int, list[int]] = defaultdict(list)
         for gw in all_gws:
-            present = {
-                tid
-                for tid, fixtures in self._by_gw_team.get(gw, {}).items()
-                if fixtures
-            }
+            present = {tid for tid, fixtures in self._by_gw_team.get(gw, {}).items() if fixtures}
             for tid in teams:
                 if tid not in present:
                     result[gw].append(tid)

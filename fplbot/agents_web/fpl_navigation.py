@@ -72,17 +72,17 @@ async def extract_player_data(browser: FPLBrowser) -> list[dict]:
 
             # Parse price (remove £ symbol)
             price = (
-                float(price_text.replace("£", "").replace("m", "").strip())
-                if price_text
-                else 0.0
+                float(price_text.replace("£", "").replace("m", "").strip()) if price_text else 0.0
             )
 
-            players.append({
-                "name": name.strip() if name else "Unknown",
-                "position": position.strip() if position else "UNK",
-                "price": price,
-                "team": team.strip() if team else "Unknown",
-            })
+            players.append(
+                {
+                    "name": name.strip() if name else "Unknown",
+                    "position": position.strip() if position else "UNK",
+                    "price": price,
+                    "team": team.strip() if team else "Unknown",
+                }
+            )
         except Exception:  # noqa: PERF203 - per-element extraction can fail independently
             continue
 
@@ -105,12 +105,14 @@ async def _extract_via_api(browser: FPLBrowser) -> list[dict]:
 
     players = []
     for elem in data["elements"][:20]:  # Limit for demo
-        players.append({
-            "name": elem.get("web_name", "Unknown"),
-            "position": elem.get("element_type", 1),
-            "price": elem.get("now_cost", 0) / 10.0,
-            "team": elem.get("team", 0),
-            "form": elem.get("form", 0.0),
-        })
+        players.append(
+            {
+                "name": elem.get("web_name", "Unknown"),
+                "position": elem.get("element_type", 1),
+                "price": elem.get("now_cost", 0) / 10.0,
+                "team": elem.get("team", 0),
+                "form": elem.get("form", 0.0),
+            }
+        )
 
     return players

@@ -37,10 +37,12 @@ Pseudocode for the guard:
 ```python
 def publish(run_result):
     if run_result.kind == "skip":
-        journal.append(f"GW{run_result.gameweek}: skipped (already processed); public plan unchanged")
+        journal.append(
+            f"GW{run_result.gameweek}: skipped (already processed); public plan unchanged"
+        )
         return
-    write_artifacts(run_result)          # plan.json / plan.md
-    worker.post_plan(run_result.plan)    # POST /api/plan
+    write_artifacts(run_result)  # plan.json / plan.md
+    worker.post_plan(run_result.plan)  # POST /api/plan
 ```
 
 Add a regression test: publish a substantive plan for GW N, rerun GW N (expect skip), assert `GET /api/plan` (or the local plan store) still returns the substantive plan.

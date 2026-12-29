@@ -25,17 +25,17 @@ class CacheManager:
 
     # Default TTL (seconds) per endpoint type. Override via constructor.
     DEFAULT_TTLS: dict[str, int] = {
-        "bootstrap-static": 6 * 3600,        # 6 hours
-        "fixtures": 6 * 3600,                # 6 hours
-        "event-live": 60,                    # 1 minute while matches are live
-        "event-status": 15 * 60,             # 15 minutes
-        "element-summary": 60 * 60,          # 1 hour
-        "entry": 6 * 3600,                   # 6 hours
-        "entry-history": 6 * 3600,           # 6 hours
-        "entry-picks": 6 * 3600,             # 6 hours
-        "entry-transfers": 6 * 3600,         # 6 hours
-        "my-team": 15 * 60,                  # 15 minutes (authenticated)
-        "default": 3600,                     # 1 hour fallback
+        "bootstrap-static": 6 * 3600,  # 6 hours
+        "fixtures": 6 * 3600,  # 6 hours
+        "event-live": 60,  # 1 minute while matches are live
+        "event-status": 15 * 60,  # 15 minutes
+        "element-summary": 60 * 60,  # 1 hour
+        "entry": 6 * 3600,  # 6 hours
+        "entry-history": 6 * 3600,  # 6 hours
+        "entry-picks": 6 * 3600,  # 6 hours
+        "entry-transfers": 6 * 3600,  # 6 hours
+        "my-team": 15 * 60,  # 15 minutes (authenticated)
+        "default": 3600,  # 1 hour fallback
     }
 
     def __init__(

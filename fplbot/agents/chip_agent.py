@@ -50,9 +50,7 @@ def optimize_chip_timing(
         for gw in range(1, gameweeks_remaining + 1):
             if gw not in fixture_difficulty_matrix:
                 continue
-            easy_teams = sum(
-                1 for diff in fixture_difficulty_matrix[gw].values() if diff <= 2
-            )
+            easy_teams = sum(1 for diff in fixture_difficulty_matrix[gw].values() if diff <= 2)
             wildcard_scores[gw] = easy_teams
 
         if wildcard_scores:
@@ -91,9 +89,7 @@ def optimize_chip_timing(
             if gw not in fixture_difficulty_matrix:
                 continue
             # Bench boost benefits from high-scoring fixtures (easy defense)
-            easy_defense = sum(
-                1 for diff in fixture_difficulty_matrix[gw].values() if diff <= 2
-            )
+            easy_defense = sum(1 for diff in fixture_difficulty_matrix[gw].values() if diff <= 2)
             bb_scores[gw] = easy_defense
 
         if bb_scores:
@@ -135,9 +131,7 @@ def optimize_chip_timing(
         reverse=True,
     )
 
-    total_expected_boost = sum(
-        s.get("expected_boost", 0) for s in strategy.values()
-    )
+    total_expected_boost = sum(s.get("expected_boost", 0) for s in strategy.values())
 
     strategy["overall_recommendation"] = {
         "priority_order": priority_order,

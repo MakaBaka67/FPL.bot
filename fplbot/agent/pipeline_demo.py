@@ -48,8 +48,10 @@ def run() -> None:
     plan = solve_week(view, candidates)
 
     print("=== M1 Dry-Run: live API -> optimal squad via adapter ===")
-    print(f"Gameweek: {plan.gameweek} | Solver: {plan.solver_status} "
-          f"({plan.solve_time_seconds}s) | Objective: {plan.objective}")
+    print(
+        f"Gameweek: {plan.gameweek} | Solver: {plan.solver_status} "
+        f"({plan.solve_time_seconds}s) | Objective: {plan.objective}"
+    )
     print(f"Transfers: {len(plan.transfers)} | Hit cost: {plan.hit_cost} pts")
     print(f"Squad cost: £{sum(p.price for p in plan.squad_15)}m")
 
@@ -60,8 +62,7 @@ def run() -> None:
     formation = (1, 4, 4, 2)
     for pos, count in zip(["GK", "DEF", "MID", "FWD"], formation, strict=True):
         for p in by_pos[pos][:count]:
-            print(f"  {p.web_name:14} {p.position:3} {p.team_name:12} £{p.price:>4} "
-                  f"ep={p.ep_next}")
+            print(f"  {p.web_name:14} {p.position:3} {p.team_name:12} £{p.price:>4} ep={p.ep_next}")
 
     print("\nBench:")
     # bench = squad members not in starting XI by formation order
@@ -76,14 +77,15 @@ def run() -> None:
     print("\nTransfers recommended:")
     if plan.transfers:
         for t in plan.transfers:
-            print(f"  OUT {t.player_out.web_name:14} (£{t.player_out.price}) "
-                  f"-> IN {t.player_in.web_name:14} (£{t.player_in.price}) "
-                  f"delta £{t.cost_delta:+.1f}")
+            print(
+                f"  OUT {t.player_out.web_name:14} (£{t.player_out.price}) "
+                f"-> IN {t.player_in.web_name:14} (£{t.player_in.price}) "
+                f"delta £{t.cost_delta:+.1f}"
+            )
     else:
         print("  HOLD (no change)")
 
-    print("\nDifficulty window (next 4 GW) for Arsenal (team 1): "
-          f"{matrix.difficulty_window(1, 4)}")
+    print(f"\nDifficulty window (next 4 GW) for Arsenal (team 1): {matrix.difficulty_window(1, 4)}")
 
 
 if __name__ == "__main__":

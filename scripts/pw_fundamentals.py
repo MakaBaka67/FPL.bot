@@ -50,15 +50,19 @@ def part_a_static(page) -> None:
     page.set_content(STATIC_HTML)
     page.screenshot(path=str(SCREENSHOT_STATIC), full_page=True)
 
-    heading = page.locator('role=heading').first
+    heading = page.locator("role=heading").first
     print("Static heading:", heading.text_content())
 
-    count = page.locator('.player').count()
+    count = page.locator(".player").count()
     print("Static player count:", count)
 
-    first = page.locator('.player').first
-    print("First player:", first.locator('.name').text_content(),
-          "| price:", first.locator('.price').text_content())
+    first = page.locator(".player").first
+    print(
+        "First player:",
+        first.locator(".name").text_content(),
+        "| price:",
+        first.locator(".price").text_content(),
+    )
 
     assert page.title() == "Practice Page"
     print("Part A (static page) complete.")

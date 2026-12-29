@@ -149,9 +149,7 @@ def plan_transfers(
         expected_gain = _expected_gain_2gw(final_transfers)
         n_out = 1
         hit_cost = max(0, n_out - free_transfers) * 4
-        reason = (
-            f"1 transfer(s); -{hit_cost}pt hit" if hit_cost else "1 transfer(s)"
-        )
+        reason = f"1 transfer(s); -{hit_cost}pt hit" if hit_cost else "1 transfer(s)"
         reason += "; forced: starter unavailable"
         return TransferDecision(
             action="TRANSFER",
@@ -188,8 +186,7 @@ def plan_transfers(
 
     # HOLD: no change justified.
     hold_reason = (
-        f"hold (expected +{expected_gain} EP over 2 GWs, "
-        f"below {hit_threshold}pt threshold)"
+        f"hold (expected +{expected_gain} EP over 2 GWs, below {hit_threshold}pt threshold)"
     )
     if forced_sells and not override_transfer:
         hold_reason = "hold: forced starter unavailable but no affordable replacement"

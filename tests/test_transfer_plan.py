@@ -57,8 +57,8 @@ SQUAD = [
     _p(6, "D4", "DEF", 4.5, 6, ep=3.0),
     _p(7, "D5", "DEF", 4.5, 7, ep=3.0),
     # MID
-    _p(8, "KeepMid", "MID", 8.0, 1, ep=5.0),   # to keep
-    _p(9, "DropMid", "MID", 7.0, 2, ep=1.0),   # to sell (fit)
+    _p(8, "KeepMid", "MID", 8.0, 1, ep=5.0),  # to keep
+    _p(9, "DropMid", "MID", 7.0, 2, ep=1.0),  # to sell (fit)
     _p(10, "M3", "MID", 6.0, 3, ep=3.0),
     _p(11, "M4", "MID", 5.5, 4, ep=3.0),
     _p(12, "M5", "MID", 5.0, 5, ep=3.0),
@@ -70,8 +70,8 @@ SQUAD = [
 
 # --- Market candidates --------------------------------------------------
 MARKET = [
-    _p(16, "Upgrade", "MID", 7.0, 1, ep=6.0),        # clear upgrade over DropMid
-    _p(17, "Marginal", "MID", 6.0, 3, ep=1.5),       # small gain over DropMid
+    _p(16, "Upgrade", "MID", 7.0, 1, ep=6.0),  # clear upgrade over DropMid
+    _p(17, "Marginal", "MID", 6.0, 3, ep=1.5),  # small gain over DropMid
     _p(18, "Injured", "FWD", 10.0, 2, ep=6.0, cop=30, news="Injured - ankle"),
 ]
 
@@ -108,8 +108,11 @@ def test_hold_when_gain_below_threshold() -> None:
     # Marginal (ep 1.5 vs DropMid ep 1.0): gain ~1 EP over 2 GWs, below
     # the 3.0 EP threshold -> HOLD.
     decision = plan_transfers(
-        squad=SQUAD, bank=2.0, free_transfers=2,
-        sells=[_cand(SQUAD[8])], buys=[_cand(MARKET[1])],
+        squad=SQUAD,
+        bank=2.0,
+        free_transfers=2,
+        sells=[_cand(SQUAD[8])],
+        buys=[_cand(MARKET[1])],
         matrix=FixtureMatrix(FIXTURES),
     )
     assert decision.action == "HOLD", decision.reason
@@ -122,8 +125,11 @@ def test_transfer_when_gain_clears_threshold() -> None:
     # -> TRANSFER. We assert on the incoming player and the decision, not
     # on which benched player the solver arbitrarily drops (tied objective).
     decision = plan_transfers(
-        squad=SQUAD, bank=2.0, free_transfers=2,
-        sells=[_cand(SQUAD[8])], buys=[_cand(MARKET[0])],
+        squad=SQUAD,
+        bank=2.0,
+        free_transfers=2,
+        sells=[_cand(SQUAD[8])],
+        buys=[_cand(MARKET[0])],
         matrix=FixtureMatrix(FIXTURES),
     )
     assert decision.action == "TRANSFER", decision.reason
@@ -137,8 +143,11 @@ def test_forced_transfer_bypasses_threshold() -> None:
     # because the starter is unavailable, even though gain is small.
     squad = _squad_with(9, cop=30, news="Injured - ankle")
     decision = plan_transfers(
-        squad=squad, bank=2.0, free_transfers=2,
-        sells=[_cand(squad[8])], buys=[_cand(MARKET[1])],
+        squad=squad,
+        bank=2.0,
+        free_transfers=2,
+        sells=[_cand(squad[8])],
+        buys=[_cand(MARKET[1])],
         matrix=FixtureMatrix(FIXTURES),
     )
     assert decision.action == "TRANSFER", decision.reason
@@ -148,8 +157,11 @@ def test_forced_transfer_bypasses_threshold() -> None:
 def test_hit_cost_applied_beyond_free_transfers() -> None:
     # One transfer with free_transfers=0 -> -4pt hit; gain clears threshold.
     decision = plan_transfers(
-        squad=SQUAD, bank=2.0, free_transfers=0,
-        sells=[_cand(SQUAD[8])], buys=[_cand(MARKET[0])],
+        squad=SQUAD,
+        bank=2.0,
+        free_transfers=0,
+        sells=[_cand(SQUAD[8])],
+        buys=[_cand(MARKET[0])],
         matrix=FixtureMatrix(FIXTURES),
     )
     assert decision.action == "TRANSFER"

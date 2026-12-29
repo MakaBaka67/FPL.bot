@@ -54,9 +54,7 @@ def _form_index(summaries: dict[int, dict], player_ids: list[int]) -> dict[int, 
     return scores
 
 
-def _fixture_multiplier(
-    matrix: FixtureMatrix, team_id: int, gameweek: int, is_home: bool
-) -> float:
+def _fixture_multiplier(matrix: FixtureMatrix, team_id: int, gameweek: int, is_home: bool) -> float:
     """Inverted FDR (easiest=1.0) with a small home bonus."""
     diff = matrix.difficulty(team_id, gameweek)
     if diff is None:
