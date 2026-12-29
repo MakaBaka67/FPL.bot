@@ -11,10 +11,13 @@ from pathlib import Path
 
 import pytest
 
+from fplbot.agent import orchestrator as orch_mod
 from fplbot.agent.chip_agent import ChipDecision
+from fplbot.agent.fixtures import FixtureMatrix
 from fplbot.agent.orchestrator import (
     Orchestrator,
     _current_and_next_gameweek,
+    _parse_event_deadline,
     _teams_lookup,
     assemble_weekly_plan,
 )
@@ -286,3 +289,166 @@ def test_dry_run_does_not_mark_gameweek_processed(tmp_path: Path, monkeypatch) -
     draft3 = orch2.run(gameweek=17)
     assert draft3.kind == "skip"
     assert json.loads(last_run.read_text())["gameweek"] == 17
+
+
+def test_parse_event_deadline_accepts_iso_string() -> None:
+    """Regression test for the live #21 crash: deadline_time is an ISO
+    string from FPL, not a unix epoch — fromtimestamp() must not be called
+    on it directly."""
+    deadline = _parse_event_deadline(
+        {"deadline_time": "2026-12-26T11:00:00Z", "deadline_time_epoch": 1798282800}
+    )
+    assert deadline is not None
+    assert deadline.hour == 11
+    assert deadline.minute == 0
+    assert str(deadline.tzinfo) == "UTC"
+
+
+def test_parse_event_deadline_accepts_epoch_int() -> None:
+    deadline = _parse_event_deadline({"deadline_time_epoch": 1798282800})
+    assert deadline is not None
+    assert deadline.hour == 11
+    assert str(deadline.tzinfo) == "UTC"
+
+
+def test_parse_event_deadline_missing_returns_none() -> None:
+    assert _parse_event_deadline({}) is None
+    assert _parse_event_deadline({"deadline_time": None}) is None
+
+
+def test_run_no_gameweek_string_deadline_past_switches_to_next_gw(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """run(gameweek=None) with string deadline_time whose current GW deadline
+    has already passed switches to next_gw instead of crashing (issue #21)."""
+    last_run = tmp_path / "last_run.json"
+    journal = tmp_path / "journal.md"
+    plan_json = tmp_path / "plan.json"
+    plan_md = tmp_path / "plan.md"
+    monkeypatch.setattr(orch_mod, "LAST_RUN", last_run)
+    monkeypatch.setattr(orch_mod, "JOURNAL", journal)
+    monkeypatch.setattr(orch_mod, "PLAN_JSON", plan_json)
+    monkeypatch.setattr(orch_mod, "PLAN_MD", plan_md)
+    last_run.write_text(
+        json.dumps(
+            {
+                "last_run": "2026-12-24T13:16:13Z",
+                "gameweek": 16,
+                "decisions": {"gameweek": 16},
+            }
+        )
+    )
+
+    from fplbot.agent.guardrails import Guardrails
+
+    def fake_observe():
+        bootstrap = {
+            "events": [
+                {"id": 16, "is_current": False, "deadline_time": "2026-12-19T11:00:00Z"},
+                {"id": 17, "is_current": True, "deadline_time": "2026-12-26T11:00:00Z"},  # past
+                {"id": 18, "is_next": True, "deadline_time": "2026-12-29T18:00:00Z"},
+            ],
+            "teams": [],
+        }
+        return bootstrap, [], FixtureMatrix([])
+
+    def fake_orient(bootstrap, current_gw):
+        return {
+            "gameweek": current_gw,
+            "deadline": "",
+            "session_available": False,
+            "squad": [],
+            "bank": 100.0,
+            "free_transfers": 2,
+            "chips_remaining": [],
+            "chips_used": [],
+            "placeholder": True,
+        }
+
+    def fake_decide(matrix, bootstrap, state):
+        td = TransferDecision(
+            action="HOLD",
+            transfers=[],
+            plan=None,
+            hit_cost=0,
+            expected_gain_2gw=0.0,
+            reason="hold: no change justified",
+        )
+        return None, td, []
+
+    orch = Orchestrator(entry_id=None, guardrails=Guardrails(dry_run=False, confirm=True))
+    monkeypatch.setattr(orch, "observe", fake_observe)
+    monkeypatch.setattr(orch, "orient", fake_orient)
+    monkeypatch.setattr(orch, "decide", fake_decide)
+    draft = orch.run(gameweek=None)
+    assert draft.kind == "plan"
+    assert draft.gameweek == 18  # current GW deadline passed -> switch to next
+
+
+def test_run_no_gameweek_string_deadline_future_stays_with_current_gw(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """run(gameweek=None) with a future current-GW deadline stays with
+    current_gw instead of switching to next_gw."""
+    last_run = tmp_path / "last_run.json"
+    journal = tmp_path / "journal.md"
+    plan_json = tmp_path / "plan.json"
+    plan_md = tmp_path / "plan.md"
+    monkeypatch.setattr(orch_mod, "LAST_RUN", last_run)
+    monkeypatch.setattr(orch_mod, "JOURNAL", journal)
+    monkeypatch.setattr(orch_mod, "PLAN_JSON", plan_json)
+    monkeypatch.setattr(orch_mod, "PLAN_MD", plan_md)
+    last_run.write_text(
+        json.dumps(
+            {
+                "last_run": "2026-12-24T13:16:13Z",
+                "gameweek": 16,
+                "decisions": {"gameweek": 16},
+            }
+        )
+    )
+
+    from fplbot.agent.guardrails import Guardrails
+
+    def fake_observe():
+        bootstrap = {
+            "events": [
+                {"id": 16, "is_current": False, "deadline_time": "2026-12-19T11:00:00Z"},
+                {"id": 17, "is_current": True, "deadline_time": "2026-12-30T11:00:00Z"},  # future
+                {"id": 18, "is_next": True, "deadline_time": "2027-01-02T18:00:00Z"},
+            ],
+            "teams": [],
+        }
+        return bootstrap, [], FixtureMatrix([])
+
+    def fake_orient(bootstrap, current_gw):
+        return {
+            "gameweek": current_gw,
+            "deadline": "",
+            "session_available": False,
+            "squad": [],
+            "bank": 100.0,
+            "free_transfers": 2,
+            "chips_remaining": [],
+            "chips_used": [],
+            "placeholder": True,
+        }
+
+    def fake_decide(matrix, bootstrap, state):
+        td = TransferDecision(
+            action="HOLD",
+            transfers=[],
+            plan=None,
+            hit_cost=0,
+            expected_gain_2gw=0.0,
+            reason="hold: no change justified",
+        )
+        return None, td, []
+
+    orch = Orchestrator(entry_id=None, guardrails=Guardrails(dry_run=False, confirm=True))
+    monkeypatch.setattr(orch, "observe", fake_observe)
+    monkeypatch.setattr(orch, "orient", fake_orient)
+    monkeypatch.setattr(orch, "decide", fake_decide)
+    draft = orch.run(gameweek=None)
+    assert draft.kind == "plan"
+    assert draft.gameweek == 17  # deadline not passed -> stay with current

@@ -173,6 +173,7 @@ class PlanDraft:
     chip: ChipDecision | None = None
     rationale_summary: str = ""
     kind: str = "plan"
+    placeholder_squad: bool = False
 
 
 def assemble_weekly_plan(

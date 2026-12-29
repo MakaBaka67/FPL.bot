@@ -117,7 +117,7 @@ class SessionManager:
         The caller owns the returned context and should call :meth:`close` when
         done to release the browser and playwright.
         """
-        browser = self._start_browser()
+        browser = self._start_browser(headless=headless)
 
         # --- Try reusing an existing session ---------------------------------
         if not force_relogin and self.load_storage_state() is not None:

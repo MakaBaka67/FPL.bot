@@ -143,9 +143,9 @@ def sell_candidates(
     forms = _normalize(form_index(summaries, ids))
     avails = {p.id: _availability(p) for p in squad}
 
-    # Keep all squad players in the sell list; inj/unavailable players get
-    # a demoted score so they rank below fit available players but are
-    # still considered forced moves rather than being silently deleted.
+    # Keep all squad players in the sell list; unavailable players already rank
+    # higher to sell via the availability term (1.0 - availability), so they
+    # surface as forced-move candidates rather than being silently deleted.
     scored: list[Candidate] = []
     for p in squad:
         fi, avg_fdr = _fixture_outlook(matrix, p.team_id)
@@ -156,10 +156,6 @@ def sell_candidates(
             + sell_w.get("availability", 0.2) * (1.0 - avails.get(p.id, 1.0))
             + sell_w.get("minutes", 0.15) * (1.0 - mins)
         )
-        # Demote unavailable players (injured/doubtful) so they rank below
-        # fit available players — they remain as forced-move candidates.
-        if not p.is_available:
-            base_score *= 0.5  # half-score demotion
         news = p.news or "fit"
         fi_str = f"{avg_fdr:.1f}/5" if avg_fdr is not None else "n/a"
         rationale = (

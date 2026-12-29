@@ -127,7 +127,7 @@ def transfers(
 ) -> None:
     """Recommend optimal transfers for a gameweek."""
     if entry_id is None:
-        raise typer.BadParameter("--entry-id is required unless --squad-json is provided")
+        raise typer.BadParameter("--entry-id is required")
 
     from fplbot.agents.transfer_agent import recommend_transfers
     from fplbot.data.fetcher import fetch_players
@@ -137,7 +137,7 @@ def transfers(
     players = fetch_players()
     # entry_id is required above; use the real entry squad. _squad_for_entry
     # exits with a clear message if authentication fails (no phantom squad).
-    current_squad = _squad_for_entry(entry_id, players) if entry_id else players[:15]
+    current_squad = _squad_for_entry(entry_id, players)
     result = recommend_transfers(
         current_squad=current_squad,
         gameweek=gameweek,
@@ -280,7 +280,9 @@ def full(
     console.print("\n[bold green]Agent workflow complete![/bold green]")
 
 
-WORKER_URL = "https://fplbot-data-pipeline.fpl-bot.workers.dev"
+WORKER_URL = os.environ.get(
+    "FPLBOT_PUBLISH_URL", "https://fplbot-data-pipeline.fpl-bot.workers.dev"
+)
 
 
 @agent_app.command()
@@ -354,6 +356,8 @@ def plan(
                 f"{WORKER_URL}/api/plan",
                 json={
                     "gameweek": draft.gameweek,
+                    "entry_id": entry_id,
+                    "placeholder_squad": draft.placeholder_squad,
                     "chip": chip_payload,
                     "captain": captain_payload,
                     "transfers": transfers_payload,

@@ -58,6 +58,24 @@ def _current_and_next_gameweek(events: list[dict]) -> tuple[int, int]:
     return current or nxt or 1, nxt or current or 1
 
 
+def _parse_event_deadline(event: dict) -> datetime | None:
+    """Parse a gameweek event's deadline as an aware UTC datetime.
+
+    FPL returns deadlines both as ``deadline_time_epoch`` (unix int) and,
+    on some endpoints, as ``deadline_time`` (ISO-8601 string ending in Z).
+    Normalise to a datetime so callers never pass a string to
+    :func:`datetime.fromtimestamp`.
+    """
+    epoch = event.get("deadline_time_epoch")
+    if epoch is not None:
+        return datetime.fromtimestamp(int(epoch), tz=timezone.utc)
+
+    iso = event.get("deadline_time")
+    if iso:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    return None
+
+
 def _teams_lookup(bootstrap: dict) -> dict[int, dict]:
     out: dict[int, dict] = {}
     for t in bootstrap.get("teams", []):
@@ -298,6 +316,7 @@ class Orchestrator:
             captain_pick=captain,
             chip_decision=chip_decision,
         )
+        draft.placeholder_squad = state.get("placeholder", False)
 
         # --- plan.json (machine-readable) ---
         plan_json = {
@@ -517,8 +536,9 @@ class Orchestrator:
             events = bootstrap.get("events", [])
             current_event = next((e for e in events if e.get("id") == current_gw), None)
             if current_event and current_event.get("deadline_time"):
-                deadline = datetime.fromtimestamp(current_event["deadline_time"], tz=timezone.utc)
-                gw = next_gw if deadline < datetime.now(tz=timezone.utc) else current_gw
+                deadline = _parse_event_deadline(current_event)
+                if deadline is not None:
+                    gw = next_gw if deadline < datetime.now(tz=timezone.utc) else current_gw
             else:
                 gw = next_gw  # no deadline info, default to next
         else:

@@ -109,14 +109,18 @@ def test_load_json_reads_valid(tmp_path: Path) -> None:
     assert load_json(p) == {"a": 1}
 
 
-def test_log_decision_does_not_raise_at_info_level(tmp_path: Path) -> None:
+def test_log_decision_does_not_raise_at_info_level(caplog) -> None:
     """Regression test for issue #9: log_decision must not raise TypeError
-    when stdlib logging is at INFO level (the default in config.py)."""
+    when stdlib logging is at INFO level (the default in config.py).
+
+    Uses caplog.set_level so the guardrails logger is genuinely at INFO;
+    logging.basicConfig() is a no-op under pytest (root handler already set).
+    """
     import logging
 
     from fplbot.agent.guardrails import Guardrails
 
-    logging.basicConfig(level=logging.INFO)
+    caplog.set_level(logging.INFO, logger="fplbot.agent.guardrails")
 
     g = Guardrails(dry_run=True, confirm=False)
     # Should not raise: Logger._log does not accept arbitrary kwargs.

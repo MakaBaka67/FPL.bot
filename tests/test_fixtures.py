@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from fplbot.agent.fixtures import FixtureMatrix, build_matrix
 from fplbot.core.models import Fixture
+from fplbot.data.fetcher import _fixtures_from_raw
 
 
 def _fx(
@@ -121,3 +122,26 @@ def test_fixture_accepts_none_gameweek() -> None:
     )
     assert fx.gameweek is None
     assert fx.id == 1
+
+
+def test_fixtures_from_raw_accepts_null_event() -> None:
+    """Regression test for issue #26a: _fixtures_from_raw must convert
+    raw fixtures with event: null to gameweek=None without int(None)."""
+    raw = [
+        {
+            "id": 42,
+            "event": None,  # postponed fixture
+            "team_h": 1,
+            "team_a": 2,
+            "team_h_score": None,
+            "team_a_score": None,
+            "finished": False,
+            "kickoff_time": None,
+            "difficulty_h": 3,
+            "difficulty_a": 3,
+        }
+    ]
+    fixtures = _fixtures_from_raw(raw)
+    assert len(fixtures) == 1
+    assert fixtures[0].id == 42
+    assert fixtures[0].gameweek is None

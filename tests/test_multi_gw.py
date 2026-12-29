@@ -179,3 +179,40 @@ def test_solve_multi_gameweek_infeasible_current_squad_fallback() -> None:
     # Should still produce valid plans via fallback
     assert len(result.horizon) == 3
     assert result.total_expected_points > 0
+
+
+def test_solve_multi_gameweek_allows_transfers_at_gw1_with_current_squad() -> None:
+    """Regression test for issue #21: with a current squad, GW1 transfer vars
+    must NOT be forced to zero — the solver should be free to transfer at GW1
+    when it is clearly beneficial."""
+    players = _make_players()
+    current_squad = _make_valid_squad(players)
+
+    # Make one current-squad MID terrible, and an available MID outstanding at
+    # the same price, so a GW1 transfer gains far more than the 4pt hit cost.
+    current_mid = next(p for p in current_squad if p.position == "MID")
+    current_mid.ep_next = 0.1
+
+    squad_ids = {p.id for p in current_squad}
+    available_mids = [p for p in players if p.id not in squad_ids and p.position == "MID"]
+    great_mid = available_mids[0]
+    great_mid.ep_next = 10.0
+    great_mid.price = current_mid.price
+    great_mid.now_cost = int(great_mid.price * 10)
+
+    result = solve_multi_gameweek(
+        horizon=3,
+        budget=100.0,
+        current_squad=current_squad,
+        players=players,
+        available_chips=[],
+        solver_time_limit=60,
+        max_pool=50,
+    )
+
+    assert len(result.horizon) == 3
+    gw1 = result.horizon[0]
+    gw1_ids = {p.id for p in gw1.squad}
+    # Either the terrible MID was dropped or the great MID was brought in:
+    # GW1 transfers were not frozen to zero.
+    assert current_mid.id not in gw1_ids or great_mid.id in gw1_ids

@@ -335,11 +335,11 @@ def solve_multi_gameweek(
                 model += sum(transfer_in[pid, gw] for pid in pool_ids) == sum(
                     transfer_out[pid, gw] for pid in pool_ids
                 )
-            # If no current squad, GW1 is just squad selection (no transfers)
-            # Transfer vars at GW1 are all zero
-            for pid in pool_ids:
-                model += transfer_in[pid, gw] == 0
-                model += transfer_out[pid, gw] == 0
+            else:
+                # If no current squad, GW1 is just squad selection (no transfers)
+                for pid in pool_ids:
+                    model += transfer_in[pid, gw] == 0
+                    model += transfer_out[pid, gw] == 0
         else:
             prev_gw = gw_ids[i - 1]
             for pid in pool_ids:
