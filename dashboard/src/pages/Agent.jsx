@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Card } from '../components/Card';
+import { Card, Skeleton } from '../components/Card';
 import { WORKER_URL } from '../lib/api';
-import { Activity, Bot, ShieldCheck, Clock } from 'lucide-react';
+import { Activity, Bot, ShieldCheck, Clock, Play, RefreshCcw } from 'lucide-react';
 
 const WORKER_PLAN = `${WORKER_URL}/api/plan`;
 
@@ -53,9 +53,6 @@ export function AgentPage() {
       });
       const data = await resp.json();
       if (data.ok) {
-        // The run request is logged. The scheduled agent publishes a fresh
-        // plan each day (~09:00 UTC); this endpoint does not process runs
-        // in real time, so we do not fake polling.
         setRun({ id: data.runId, status: 'logged' });
       } else {
         setError(data.error || 'Run request failed');
@@ -71,27 +68,37 @@ export function AgentPage() {
   const manager = agents.find((a) => a.type === 'manager');
   const specialists = agents.filter((a) => a.type === 'specialist');
 
-  // Render a human-readable plan summary from the plan object.
   function planSummary(plan) {
     if (!plan) return null;
     const gw = plan.gameweek || '—';
-    const chip = plan.chip && plan.chip.chip ? plan.chip.chip : (plan.chip ? 'hold' : null);
+    const chip = plan.chip && plan.chip.chip ? plan.chip.chip : plan.chip ? 'hold' : null;
     const captain = plan.captain && plan.captain.player ? plan.captain.player : null;
     const transfers = plan.transfers || [];
     const rationale = plan.rationale_summary || '—';
     return (
       <div className="space-y-3 text-sm">
-        <p><strong>Gameweek:</strong> {gw}</p>
-        <p>
-          <strong>Chip:</strong> {chip || 'Hold'}
-        </p>
-        <p>
-          <strong>Captain:</strong> {captain || 'none'}
-        </p>
-        <p>
-          <strong>Transfers:</strong> {transfers.length}
-        </p>
-        <p><strong>Rationale:</strong> {rationale}</p>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="bg-slate-light rounded-xl p-3">
+            <p className="text-xs font-medium text-muted uppercase tracking-wider">Gameweek</p>
+            <p className="text-lg font-bold text-ink">{gw}</p>
+          </div>
+          <div className="bg-slate-light rounded-xl p-3">
+            <p className="text-xs font-medium text-muted uppercase tracking-wider">Chip</p>
+            <p className="text-lg font-bold text-ink">{chip || 'Hold'}</p>
+          </div>
+          <div className="bg-slate-light rounded-xl p-3">
+            <p className="text-xs font-medium text-muted uppercase tracking-wider">Captain</p>
+            <p className="text-lg font-bold text-ink">{captain || 'none'}</p>
+          </div>
+          <div className="bg-slate-light rounded-xl p-3">
+            <p className="text-xs font-medium text-muted uppercase tracking-wider">Transfers</p>
+            <p className="text-lg font-bold text-ink">{transfers.length}</p>
+          </div>
+        </div>
+        <div className="bg-white border border-border rounded-xl p-4">
+          <p className="text-xs font-medium text-muted uppercase tracking-wider mb-1">Rationale</p>
+          <p className="text-sm text-ink">{rationale}</p>
+        </div>
       </div>
     );
   }
@@ -99,114 +106,117 @@ export function AgentPage() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900">
-          <Bot size={28} className="mr-2 text-indigo-600" />
+        <h1 className="text-4xl font-display font-bold text-ink flex items-center gap-3">
+          <Bot size={32} className="text-accent" />
           FPL.bot Agentic Site
         </h1>
-        <p className="text-slate-600 mt-2">
+        <p className="text-muted mt-2">
           Public agentic website for the Open Agentic Web Challenge. Declared in{' '}
-          <code className="text-sm bg-slate-100 px-1">/agent-network.json</code>, runnable
-          and observable in the browser, callable by other agents via the Worker API.
+          <code className="text-sm bg-slate-light px-1.5 py-0.5 rounded">/agent-network.json</code>,
+          runnable and observable in the browser, callable by other agents via the Worker API.
         </p>
       </div>
 
       {error && (
-        <div className="mb-6 p-4 rounded-lg bg-red-50 text-red-800 text-sm">
+        <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
           {error}
         </div>
       )}
 
       {/* Agent network descriptor */}
       <Card className="mb-8">
-        <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-          <ShieldCheck size={20} className="text-indigo-600" />
+        <h3 className="text-lg font-display font-bold text-ink mb-4 flex items-center gap-2">
+          <ShieldCheck size={20} className="text-accent" />
           Agent Network (descriptor)
         </h3>
-        {descriptor ? (
-          <div className="space-y-3 text-sm">
-            <p>
-              <span className="font-medium">Network:</span> {descriptor.network.id}
-            </p>
-            <p>
-              <span className="font-medium">Manager:</span> {manager?.name}
-            </p>
-            <p>
-              <span className="font-medium">Specialists:</span>{' '}
-              {specialists.map((a) => a.name).join(', ')}
-            </p>
-            <p>
-              <span className="font-medium">Default mode:</span>{' '}
-              {descriptor.safety?.defaultMode}
-            </p>
-            <p>
-              <span className="font-medium">Interfaces:</span>{' '}
-              {descriptor.interfaces?.map((i) => i.type).join(', ')}
-            </p>
+        {loading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        ) : descriptor ? (
+          <div className="space-y-6">
+            <div className="bg-slate-light rounded-xl p-4">
+              <p className="text-xs font-medium text-muted uppercase tracking-wider mb-1">Network</p>
+              <p className="text-sm font-semibold text-ink">{descriptor.network?.id}</p>
+              <p className="text-sm text-muted mt-1">
+                Default mode: {descriptor.safety?.defaultMode}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {manager && (
+                <Card className="p-4 border-transparent">
+                  <p className="text-xs font-medium text-muted uppercase tracking-wider mb-1">Manager</p>
+                  <p className="text-sm font-semibold text-ink">{manager.name}</p>
+                  <p className="text-xs text-muted mt-1">{manager.description}</p>
+                  <p className="text-xs font-mono text-muted mt-2">
+                    {manager.invocation?.endpoint}
+                  </p>
+                </Card>
+              )}
+              {specialists.map((a) => (
+                <Card key={a.id} className="p-4 border-transparent">
+                  <p className="text-xs font-medium text-muted uppercase tracking-wider mb-1">Specialist</p>
+                  <p className="text-sm font-semibold text-ink">{a.name}</p>
+                  <p className="text-xs text-muted mt-1">{a.description}</p>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {(a.capabilities || []).map((c) => (
+                      <span key={c} className="text-[10px] px-2 py-0.5 rounded bg-accent/10 text-accent font-medium">
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-xs font-mono text-muted mt-2">{a.invocation?.endpoint}</p>
+                </Card>
+              ))}
+            </div>
           </div>
         ) : (
-          <p className="text-slate-500">Loading descriptor…</p>
+          <p className="text-muted">Loading descriptor…</p>
         )}
       </Card>
 
       {/* Latest plan */}
       <Card className="mb-8">
-        <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-          <Activity size={20} className="text-green-600" />
-          Latest Published Plan
-        </h3>
         <div className="flex items-center justify-between mb-4">
-          <span className="text-sm text-slate-500">
-            Served from Worker API ({WORKER_PLAN})
-          </span>
+          <div>
+            <h3 className="text-lg font-display font-bold text-ink flex items-center gap-2">
+              <Activity size={20} className="text-green-600" />
+              Latest Published Plan
+            </h3>
+            <p className="text-xs text-muted">
+              Served from Worker API ({WORKER_PLAN})
+            </p>
+          </div>
           <button
             onClick={handleRun}
             disabled={loading}
-            className="btn-primary px-4 py-2 rounded"
+            className="btn-primary"
           >
-            {loading ? 'Submitting request…' : 'Request a plan run'}
+            {loading ? (
+              <>
+                <RefreshCcw size={16} className="animate-spin mr-2" />
+                Submitting…
+              </>
+            ) : (
+              <>
+                <Play size={16} className="mr-2" />
+                Request a plan run
+              </>
+            )}
           </button>
         </div>
         {run && (
-          <div className="mb-4 p-3 rounded-lg bg-blue-50 text-blue-800 text-sm">
-            Run <code>{run.id}</code> — logged. The scheduled agent publishes a
+          <div className="mb-4 p-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-800 text-sm">
+            Run <code className="font-mono">{run.id}</code> — logged. The scheduled agent publishes a
             fresh plan each day (~09:00 UTC); refresh to see the latest plan.
           </div>
         )}
         {plan ? (
           <div>{planSummary(plan)}</div>
         ) : (
-          <p className="text-slate-500">No plan published yet.{' '}
-            Trigger a run or publish one via the local engine.</p>
+          <p className="text-muted">No plan published yet. Trigger a run or publish one via the local engine.</p>
         )}
-      </Card>
-
-      {/* Specialists */}
-      <Card>
-        <h3 className="text-lg font-bold text-slate-900 mb-4">
-          <Clock size={20} className="mr-2 text-purple-600" />
-          Specialist Agents
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {specialists.map((a) => (
-            <div key={a.id} className="p-4 rounded-lg border border-slate-200 bg-white">
-              <p className="font-medium text-slate-900">{a.name}</p>
-              <p className="text-sm text-slate-600 mb-2">{a.description}</p>
-              <p className="text-xs font-medium text-indigo-600 mb-1">
-                Capabilities:
-              </p>
-              <div className="flex flex-wrap gap-1 mb-2">
-                {(a.capabilities || []).map((c) => (
-                  <span key={c} className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">
-                    {c}
-                  </span>
-                ))}
-              </div>
-              <p className="text-xs text-slate-500">
-                {a.invocation?.endpoint}
-              </p>
-            </div>
-          ))}
-        </div>
       </Card>
     </div>
   );

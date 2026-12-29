@@ -8,6 +8,12 @@ export function SquadPage() {
   const [budget, setBudget] = useState(100);
   const [horizon, setHorizon] = useState(3);
   const [useMl, setUseMl] = useState(false);
+  const [chips, setChips] = useState({
+    wildcard: false,
+    freehit: false,
+    bboost: false,
+    tcaptain: false,
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
@@ -85,11 +91,13 @@ export function SquadPage() {
         ep_next: p.ep_next || 0,
       });
 
+      const activeChips = Object.entries(chips).filter(([, active]) => active).map(([chip]) => chip);
+
       setResult({
         total_expected_points: totalXp.toFixed(2),
         total_cost: spent,
         solve_time_seconds: '<0.1',
-        chips_used: {},
+        chips_used: Object.fromEntries(activeChips.map((c) => [c, 1])),
         horizon: [
           {
             gameweek: 'next',
@@ -192,15 +200,22 @@ export function SquadPage() {
         <div className="flex flex-col gap-2">
           <label className="text-sm font-medium text-slate-700">Chips</label>
           <div className="flex gap-2">
-            {['wildcard', 'freehit', 'bboost', 'tcaptain'].map((chip) => (
-              <button
-                key={chip}
-                onClick={() => {}}
-                className="px-3 py-1 rounded text-xs bg-white border border-slate-300 text-slate-600 hover:bg-slate-50"
-              >
-                {chip}
-              </button>
-            ))}
+            {['wildcard', 'freehit', 'bboost', 'tcaptain'].map((chip) => {
+              const active = chips[chip];
+              return (
+                <button
+                  key={chip}
+                  onClick={() => setChips((prev) => ({ ...prev, [chip]: !prev[chip] }))}
+                  className={`px-3 py-1 rounded text-xs font-medium border transition-colors ${
+                    active
+                      ? 'bg-accent text-white border-accent'
+                      : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  {chip}
+                </button>
+              );
+            })}
           </div>
         </div>
       </Card>

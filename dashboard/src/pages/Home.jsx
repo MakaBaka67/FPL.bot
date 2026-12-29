@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card } from '../components/Card';
+import { Card, Skeleton } from '../components/Card';
 import { api } from '../lib/api';
 import { useNavigate } from 'react-router-dom';
 import { Activity, Users, Calendar, TrendingUp } from 'lucide-react';
@@ -17,17 +17,14 @@ export function HomePage() {
     let cancelled = false;
     async function fetchData() {
       try {
-        // Fetch player count from bootstrap
         const bootstrap = await api.bootstrap();
         const players = bootstrap.elements || [];
         if (!cancelled) setTotalPlayers(players.length);
 
-        // Count all unfinished gameweeks
         const events = bootstrap.events || [];
         const upcoming = events.filter((gw) => !gw.finished);
         if (!cancelled) setUpcomingGWs(upcoming.length);
 
-        // Price changes from Worker endpoint
         try {
           const changesResp = await fetch(`${api.workerUrl}/api/price-changes`);
           if (changesResp.ok) {
@@ -40,7 +37,6 @@ export function HomePage() {
           if (!cancelled) setPriceChanges('—');
         }
 
-        // System health check
         const health = await api.health();
         if (!cancelled) setSystemHealth(health.status || 'unknown');
       } catch (err) {
@@ -59,9 +55,9 @@ export function HomePage() {
   if (error) {
     return (
       <div className="space-y-6">
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-6">
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-6">
           <h2 className="text-lg font-bold text-amber-900">Dashboard unavailable</h2>
-          <p className="text-amber-800">{error}</p>
+          <p className="text-amber-800 mt-2">{error}</p>
           <p className="text-sm text-amber-700 mt-2">
             The Worker API may be down. Try again later or run locally:
             <br />
@@ -72,82 +68,81 @@ export function HomePage() {
     );
   }
 
+  const statCards = [
+    {
+      key: 'total-players',
+      label: 'Total Players',
+      value: totalPlayers,
+      icon: Users,
+      color: 'bg-blue-100 text-blue-600',
+      loaded: totalPlayers !== null,
+    },
+    {
+      key: 'upcoming-gws',
+      label: 'Upcoming GWs',
+      value: upcomingGWs,
+      icon: Calendar,
+      color: 'bg-green-100 text-green-600',
+      loaded: upcomingGWs !== null,
+    },
+    {
+      key: 'price-changes',
+      label: 'Price Changes',
+      value: priceChanges,
+      icon: TrendingUp,
+      color: 'bg-purple-100 text-purple-600',
+      loaded: priceChanges !== null,
+    },
+    {
+      key: 'system-health',
+      label: 'System Health',
+      value: systemHealth,
+      icon: Activity,
+      color: 'bg-orange-100 text-orange-600',
+      loaded: systemHealth !== null,
+    },
+  ];
+
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900">FPL.bot Dashboard</h1>
-        <p className="text-slate-600 mt-2">
+        <h1 className="text-4xl font-display font-bold text-ink">FPL.bot Dashboard</h1>
+        <p className="text-muted mt-2">
           Fantasy Premier League squad optimization, powered by CBC solver and ML predictions.
         </p>
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-20">
-          <p className="text-slate-500">Loading dashboard data…</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          {statCards.map((s) => (
+            <Card key={s.key} className="border-transparent">
+              <Skeleton className="h-16 w-24 mb-4" />
+              <Skeleton className="h-8 w-32" />
+            </Card>
+          ))}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          {totalPlayers !== null && (
-            <Card key="total-players" className="bg-white border border-slate-200 rounded-xl p-6">
+          {statCards.map((s) => (
+            <Card key={s.key} className="border-transparent">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-slate-500">Total Players</p>
-                  <p className="text-2xl font-bold text-slate-900">{totalPlayers}</p>
+                  <p className="text-sm font-medium text-muted">{s.label}</p>
+                  <p className="text-2xl font-bold text-ink">{s.value}</p>
                 </div>
-                <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600">
-                  <Users size={20} />
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${s.color}`}>
+                  <s.icon size={20} />
                 </div>
               </div>
             </Card>
-          )}
-          {upcomingGWs !== null && (
-            <Card key="upcoming-gws" className="bg-white border border-slate-200 rounded-xl p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-slate-500">Upcoming GWs</p>
-                  <p className="text-2xl font-bold text-slate-900">{upcomingGWs}</p>
-                </div>
-                <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center text-green-600">
-                  <Calendar size={20} />
-                </div>
-              </div>
-            </Card>
-          )}
-          {priceChanges !== null && (
-            <Card key="price-changes" className="bg-white border border-slate-200 rounded-xl p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-slate-500">Price Changes</p>
-                  <p className="text-2xl font-bold text-slate-900">{priceChanges}</p>
-                </div>
-                <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center text-purple-600">
-                  <TrendingUp size={20} />
-                </div>
-              </div>
-            </Card>
-          )}
-          {systemHealth !== null && (
-            <Card key="system-health" className="bg-white border border-slate-200 rounded-xl p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-slate-500">System Health</p>
-                  <p className="text-2xl font-bold text-slate-900">
-                    {systemHealth}
-                  </p>
-                </div>
-                <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center text-orange-600">
-                  <Activity size={20} />
-                </div>
-              </div>
-            </Card>
-          )}
+          ))}
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <Card className="p-6">
-          <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-            <Users size={20} className="text-blue-600" />
+        <Card>
+          <h3 className="text-lg font-display font-bold text-ink mb-4 flex items-center gap-2">
+            <Users size={20} className="text-accent" />
             Quick Actions
           </h3>
           <div className="space-y-3">
@@ -178,25 +173,25 @@ export function HomePage() {
           </div>
         </Card>
 
-        <Card className="p-6">
-          <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-            <Activity size={20} className="text-blue-600" />
+        <Card>
+          <h3 className="text-lg font-display font-bold text-ink mb-4 flex items-center gap-2">
+            <Activity size={20} className="text-accent" />
             System Status
           </h3>
           <div className="space-y-4">
-            <div className="flex items-center justify-between py-2 border-b border-slate-100">
-              <span className="text-sm text-slate-600">Worker API</span>
+            <div className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
+              <span className="text-sm text-muted">Worker API</span>
               <span className="text-xs font-medium">
-                {systemHealth === 'ok' ? ('Online') : ('Offline')}
+                {systemHealth === 'ok' ? 'Online' : 'Offline'}
               </span>
             </div>
-            <div className="flex items-center justify-between py-2 border-b border-slate-100">
-              <span className="text-sm text-slate-600">CBC Solver</span>
-              <span className="text-xs font-medium text-slate-500">Available (agent-side)</span>
+            <div className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
+              <span className="text-sm text-muted">CBC Solver</span>
+              <span className="text-xs font-medium text-muted">Available (agent-side)</span>
             </div>
-            <div className="flex items-center justify-between py-2 border-b border-slate-100">
-              <span className="text-sm text-slate-600">ML Models</span>
-              <span className="text-xs font-medium text-slate-500">Available (agent-side)</span>
+            <div className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
+              <span className="text-sm text-muted">ML Models</span>
+              <span className="text-xs font-medium text-muted">Available (agent-side)</span>
             </div>
           </div>
         </Card>

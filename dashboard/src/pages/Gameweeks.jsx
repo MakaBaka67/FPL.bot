@@ -53,8 +53,7 @@ export function GameweeksPage() {
           upcoming.map((gw) => (
             <Card
               key={gw.id}
-              className="p-4 flex flex-col justify-between cursor-pointer hover:shadow-md transition-shadow"
-              onClick={() => {}}
+              className="p-4 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
