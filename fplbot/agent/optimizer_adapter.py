@@ -24,9 +24,9 @@ SELL_PRICE_FIELD = "price"
 class SquadView:
     """The agent's view of the current team state (inputs to the solver)."""
 
-    squad: list[Player]          # current 15-man squad (with prices)
-    bank: float                  # cash available (£m)
-    free_transfers: int          # transfers available before a points hit
+    squad: list[Player]  # current 15-man squad (with prices)
+    bank: float  # cash available (£m)
+    free_transfers: int  # transfers available before a points hit
     price_map: dict[int, float]  # player_id -> current now_cost (£m)
     gameweek: int | None = None
 
@@ -35,7 +35,7 @@ class SquadView:
 class Candidates:
     """Agent-nominated shortlists (the agent narrows; the solver decides)."""
 
-    buy: list[Player]   # players the transfer agent wants to consider buying
+    buy: list[Player]  # players the transfer agent wants to consider buying
     sell: list[Player]  # current-squad players eligible to be sold (advisory)
 
 
@@ -52,8 +52,8 @@ class Plan:
 
     squad_15: list[Player]
     transfers: list[Transfer] = field(default_factory=list)
-    hit_cost: int = 0            # points spent on extra transfers (−4 each)
-    objective: float = 0.0       # solver's predicted value of the plan
+    hit_cost: int = 0  # points spent on extra transfers (−4 each)
+    objective: float = 0.0  # solver's predicted value of the plan
     solver_status: str = ""
     solve_time_seconds: float = 0.0
     gameweek: int | None = None
@@ -102,29 +102,38 @@ def solve_week(view: SquadView, candidates: Candidates) -> Plan:
 
     chosen_ids = {p.id for p in result.squad}
     squad_ids = {p.id for p in view.squad}
+    n_out = len(squad_ids - chosen_ids)  # total players sold (for hit cost)
 
-    transfer_out_ids = sorted(squad_ids - chosen_ids)
-    transfer_in_ids = sorted(chosen_ids - squad_ids)
+    # Group transfer outs and ins by position (element_type) so that
+    # a GK is never paired with a FWD etc. Pair within each position;
+    # unmatched outs become "hold" (no transfer) for that spot.
+    from collections import defaultdict
 
-    out_by_id = {p.id: p for p in view.squad}
-    in_by_id = {p.id: p for p in result.squad}
+    out_by_pos: dict[int, list[Player]] = defaultdict(list)
+    for p in view.squad:
+        if p.id not in chosen_ids:
+            out_by_pos[p.element_type].append(p)
 
-    # Squad size is fixed at 15, so transfers-out and transfers-in always
-    # match up one-for-one.
+    in_by_pos: dict[int, list[Player]] = defaultdict(list)
+    for p in result.squad:
+        if p.id not in squad_ids:
+            in_by_pos[p.element_type].append(p)
+
     transfers: list[Transfer] = []
-    for out_id, in_id in zip(transfer_out_ids, transfer_in_ids, strict=True):
-        out_player = out_by_id[out_id]
-        in_player = in_by_id[in_id]
-        cost_delta = in_player.price - out_player.price
-        transfers.append(
-            Transfer(
-                player_out=out_player,
-                player_in=in_player,
-                cost_delta=cost_delta,
+    for pos in range(1, 5):  # 1=GK, 2=DEF, 3=MID, 4=FWD
+        outs = out_by_pos.get(pos, [])
+        ins = in_by_pos.get(pos, [])
+        # Pair out/ins within the same position; excess outs are hold.
+        for out_player, in_player in zip(outs, ins, strict=False):
+            cost_delta = in_player.price - out_player.price
+            transfers.append(
+                Transfer(
+                    player_out=out_player,
+                    player_in=in_player,
+                    cost_delta=cost_delta,
+                )
             )
-        )
 
-    n_out = len(transfer_out_ids)
     hit_cost = max(0, n_out - view.free_transfers) * 4
 
     return Plan(

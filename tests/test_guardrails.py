@@ -97,11 +97,30 @@ def test_validate_schema_detects_missing_keys() -> None:
 
 def test_load_json_returns_none_when_absent(tmp_path: Path) -> None:
     from fplbot.agent.guardrails import load_json
+
     assert load_json(tmp_path / "nope.json") is None
 
 
 def test_load_json_reads_valid(tmp_path: Path) -> None:
     from fplbot.agent.guardrails import load_json
+
     p = tmp_path / "x.json"
     p.write_text('{"a": 1}')
     assert load_json(p) == {"a": 1}
+
+
+def test_log_decision_does_not_raise_at_info_level(tmp_path: Path) -> None:
+    """Regression test for issue #9: log_decision must not raise TypeError
+    when stdlib logging is at INFO level (the default in config.py)."""
+    import logging
+
+    from fplbot.agent.guardrails import Guardrails
+
+    logging.basicConfig(level=logging.INFO)
+
+    g = Guardrails(dry_run=True, confirm=False)
+    # Should not raise: Logger._log does not accept arbitrary kwargs.
+    g.log_decision(
+        17,
+        {"chip": "hold", "transfers": [], "rationale_summary": "test"},
+    )

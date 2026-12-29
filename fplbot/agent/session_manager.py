@@ -80,11 +80,11 @@ class SessionManager:
 
     # ── lifecycle ───────────────────────────────────────────────────────
 
-    def _start_browser(self) -> Browser:
+    def _start_browser(self, headless: bool = True) -> Browser:
         if self._playwright is None:
             self._playwright = sync_playwright().start()
         if self._browser is None or not self._browser.is_connected():
-            self._browser = self._playwright.chromium.launch(headless=True)
+            self._browser = self._playwright.chromium.launch(headless=headless)
         return self._browser
 
     def close(self) -> None:
@@ -131,10 +131,13 @@ class SessionManager:
             context.close()
 
         # --- Interactive one-time login capture ------------------------------
+        # new_context() does not accept `headless`; launch a headed browser
+        # for the capture path instead (issue #30).
         print("[session] launching headed browser for interactive login")
         print(f"    -> Log in at {FPL_LOGIN_URL}, then the script will detect success.")
-        context = browser.new_context(
-            headless=False,
+        self.close()
+        headed_browser = self._start_browser(headless=False)
+        context = headed_browser.new_context(
             viewport={"width": 1920, "height": 1080},
         )
         page = context.new_page()

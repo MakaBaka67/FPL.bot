@@ -74,9 +74,7 @@ class Guardrails:
                 f"Use {CONFIRM_FLAG} after reviewing the plan."
             )
         if not self.confirm:
-            raise ConfirmRequiredError(
-                f"{action}: confirm mode is required for writes."
-            )
+            raise ConfirmRequiredError(f"{action}: confirm mode is required for writes.")
 
     # ---- rate limiting -----------------------------------------------------
 
@@ -110,7 +108,11 @@ class Guardrails:
                 wait = self.backoff_base * (2 ** (attempt - 1))
                 logger.warning(
                     "%s failed (HTTP %s), retry %s/%s in %ss",
-                    label, status, attempt, self.max_retries, wait,
+                    label,
+                    status,
+                    attempt,
+                    self.max_retries,
+                    wait,
                 )
                 time.sleep(wait)
             except (requests.ConnectionError, requests.Timeout) as exc:
@@ -120,7 +122,11 @@ class Guardrails:
                 wait = self.backoff_base * (2 ** (attempt - 1))
                 logger.warning(
                     "%s network error (%s), retry %s/%s in %ss",
-                    label, exc, attempt, self.max_retries, wait,
+                    label,
+                    exc,
+                    attempt,
+                    self.max_retries,
+                    wait,
                 )
                 time.sleep(wait)
         assert last_exc is not None
@@ -137,7 +143,7 @@ class Guardrails:
             "confirm": self.confirm,
             **decision,
         }
-        logger.info("DECISION {gameweek}: {decision}", gameweek=gameweek, decision=entry)
+        logger.info("DECISION %s: %s", gameweek, entry)
 
 
 T = TypeVar("T")
@@ -153,9 +159,7 @@ def validate_schema(data: Any, required_keys: list[str], label: str) -> Any:
             if isinstance(item, dict):
                 missing = [k for k in required_keys if k not in item]
                 if missing:
-                    raise ValueError(
-                        f"{label} item {i} missing required keys: {missing}"
-                    )
+                    raise ValueError(f"{label} item {i} missing required keys: {missing}")
     elif isinstance(data, dict):
         missing = [k for k in required_keys if k not in data]
         if missing:

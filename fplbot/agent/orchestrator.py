@@ -116,14 +116,10 @@ class Orchestrator:
         try:
             from fplbot.optimize.single_period import solve_single_period
 
-            placeholder_result = solve_single_period(
-                players=players, budget=100.0, use_ml=False
-            )
+            placeholder_result = solve_single_period(players=players, budget=100.0, use_ml=False)
             placeholder = list(placeholder_result.squad)
         except Exception:
-            placeholder = sorted(
-                players, key=lambda p: p.ep_next, reverse=True
-            )[:15]
+            placeholder = sorted(players, key=lambda p: p.ep_next, reverse=True)[:15]
 
         # Build the squad: if an authenticated session is available, use the
         # user's actual picks from /my-team/; otherwise fall back to the
@@ -146,9 +142,7 @@ class Orchestrator:
                     # Resolve picks to Player objects using the players list
                     # already fetched during orient (Player models with .id).
                     player_map = {p.id: p for p in players}
-                    actual_squad = [
-                        player_map[pid] for pid in picked_ids if pid in player_map
-                    ]
+                    actual_squad = [player_map[pid] for pid in picked_ids if pid in player_map]
 
                     # Determine bank / free_transfers / chips from /my-team/.
                     # FPL nests entry history under "entry_history"; bank is in
@@ -157,14 +151,8 @@ class Orchestrator:
                     # /my-team/, so fall back to a conservative default and
                     # state remains marked as best-effort rather than precise.
                     entry_history = data.get("entry_history", {}) or {}
-                    bank = float(
-                        entry_history.get("bank", data.get("bank", 0))
-                    ) / 10.0
-                    free_transfers = int(
-                        entry_history.get(
-                            "free_transfers", data.get("free_transfers", 2)
-                        )
-                    )
+                    bank = float(entry_history.get("bank", data.get("bank", 0))) / 10.0
+                    free_transfers = int(entry_history.get("free_transfers", 1))
                     chips = data.get("chips") or entry_history.get("chips") or []
                     # FPL chip codes map to the title-case names the chip
                     # agent expects.
@@ -197,9 +185,12 @@ class Orchestrator:
                         "placeholder": False,
                     }
                     return state
-            except Exception:
-                # Session failed; fall through to placeholder below
-                pass
+            except Exception as exc:
+                logger.warning(
+                    "Session failed (entry_id=%s): %s — falling back to placeholder squad",
+                    self.entry_id,
+                    exc,
+                )
             finally:
                 mgr.close()
 
@@ -210,9 +201,7 @@ class Orchestrator:
             "squad": placeholder,
             "bank": 100.0,
             "free_transfers": 2,
-            "chips_remaining": [
-                "Wildcard", "Free Hit", "Bench Boost", "Triple Captain"
-            ],
+            "chips_remaining": ["Wildcard", "Free Hit", "Bench Boost", "Triple Captain"],
             "chips_used": [],
             "placeholder": True,
         }
@@ -332,7 +321,8 @@ class Orchestrator:
                     "baseline_value": chip_decision.baseline_value,
                     "uplift": chip_decision.uplift,
                 }
-                if chip_decision else None
+                if chip_decision
+                else None
             ),
             "transfers": [
                 {
@@ -348,7 +338,8 @@ class Orchestrator:
                     "score": captain.score,
                     "rationale": captain.rationale,
                 }
-                if captain else None
+                if captain
+                else None
             ),
             "rationale_summary": draft.rationale_summary,
         }
@@ -365,6 +356,16 @@ class Orchestrator:
             ]
             sess = "yes" if state["session_available"] else "no (public data only)"
             lines.append(f"Authenticated session: {sess}")
+            if state.get("placeholder", False):
+                lines.append("")
+                lines.append("---")
+                lines.append("PLACEHOLDER SQUAD — not your team")
+                lines.append(
+                    "The agent could not authenticate your /my-team/ session; "
+                    "all recommendations are based on a fallback squad."
+                )
+                lines.append("---")
+                lines.append("")
             lines += ["", "## Summary", draft.rationale_summary, ""]
             if chip_decision:
                 lines += [
@@ -498,17 +499,32 @@ class Orchestrator:
                 {"session_available": False},  # skip has no real session state
                 None,  # chip_decision
                 None,  # transfer_decision
-                [],    # captain_picks
+                [],  # captain_picks
                 skip=True,
             )
             return self._last_draft()
         bootstrap, fixtures, matrix = self.observe()
-        current_gw, _ = _current_and_next_gameweek(bootstrap.get("events", []))
-        gw = gameweek or current_gw
+        current_gw, next_gw = _current_and_next_gameweek(bootstrap.get("events", []))
+        # Prefer the next gameweek if the current one's deadline has already
+        # passed (i.e. we are past the deadline and planning for the wrong GW).
+        # Fall back to current_gw only when next_gw is unavailable or the current
+        # GW deadline has not yet passed.
+        if gameweek is not None:
+            gw = gameweek
+        elif next_gw is not None:
+            # Deadline-aware fallback: only switch to next_gw if the current
+            # GW's deadline has already passed.
+            events = bootstrap.get("events", [])
+            current_event = next((e for e in events if e.get("id") == current_gw), None)
+            if current_event and current_event.get("deadline_time"):
+                deadline = datetime.fromtimestamp(current_event["deadline_time"], tz=timezone.utc)
+                gw = next_gw if deadline < datetime.now(tz=timezone.utc) else current_gw
+            else:
+                gw = next_gw  # no deadline info, default to next
+        else:
+            gw = current_gw
         state = self.orient(bootstrap, gw)
-        chip_decision, transfer_decision, captain_picks = self.decide(
-            matrix, bootstrap, state
-        )
+        chip_decision, transfer_decision, captain_picks = self.decide(matrix, bootstrap, state)
         draft = self.act(gw, chip_decision, transfer_decision, captain_picks, state)
 
         # Only journal (marking the gameweek processed) when writes are
@@ -562,4 +578,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

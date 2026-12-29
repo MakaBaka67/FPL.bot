@@ -204,7 +204,7 @@ def _fixtures_from_raw(raw: list[dict[str, Any]]) -> list[Fixture]:
     return [
         Fixture(
             id=int(fx["id"]),
-            gameweek=int(fx["event"]),
+            gameweek=int(fx["event"]) if fx.get("event") is not None else None,
             team_h=int(fx["team_h"]),
             team_a=int(fx["team_a"]),
             team_h_score=(int(fx["team_h_score"]) if fx.get("team_h_score") is not None else None),

@@ -47,6 +47,7 @@ def _load_weights(path: Path = WEIGHTS_PATH) -> dict:
 
 # ── form index ──────────────────────────────────────────────────────────
 
+
 def form_index(
     summaries: dict[int, dict],  # element_id -> element-summary JSON
     player_ids: list[int],
@@ -75,6 +76,7 @@ def form_index(
 
 # ── availability ────────────────────────────────────────────────────────
 
+
 def _availability(p: Player) -> float:
     """0..1 availability; demoted to 0.0 on injury/doubt news."""
     if p.chance_of_playing_next_round is not None:
@@ -89,6 +91,7 @@ def _availability(p: Player) -> float:
 
 # ── fixture outlook ─────────────────────────────────────────────────────
 
+
 def _fixture_outlook(
     matrix: FixtureMatrix, team_id: int, lookahead: int = 3
 ) -> tuple[float, float | None]:
@@ -101,6 +104,7 @@ def _fixture_outlook(
 
 
 # ── normalization helpers ───────────────────────────────────────────────
+
 
 def _normalize(values: dict[int, float]) -> dict[int, float]:
     if not values:
@@ -122,6 +126,7 @@ def _minutes_security(p: Player) -> float:
 
 # ── sell scoring ────────────────────────────────────────────────────────
 
+
 def sell_candidates(
     squad: list[Player],
     summaries: dict[int, dict],
@@ -138,26 +143,33 @@ def sell_candidates(
     forms = _normalize(form_index(summaries, ids))
     avails = {p.id: _availability(p) for p in squad}
 
+    # Keep all squad players in the sell list; inj/unavailable players get
+    # a demoted score so they rank below fit available players but are
+    # still considered forced moves rather than being silently deleted.
     scored: list[Candidate] = []
     for p in squad:
         fi, avg_fdr = _fixture_outlook(matrix, p.team_id)
         mins = _minutes_security(p)
-        score = (
+        base_score = (
             sell_w.get("form", 0.4) * (1.0 - forms.get(p.id, 0.0))
             + sell_w.get("fixtures", 0.25) * (1.0 - fi)
             + sell_w.get("availability", 0.2) * (1.0 - avails.get(p.id, 1.0))
             + sell_w.get("minutes", 0.15) * (1.0 - mins)
         )
+        # Demote unavailable players (injured/doubtful) so they rank below
+        # fit available players — they remain as forced-move candidates.
+        if not p.is_available:
+            base_score *= 0.5  # half-score demotion
         news = p.news or "fit"
         fi_str = f"{avg_fdr:.1f}/5" if avg_fdr is not None else "n/a"
         rationale = (
             f"OUT - {p.web_name}, form {p.form:.1f} ppg, upcoming FDR {fi_str}, "
-            f"{news}; sell score {score:.2f}"
+            f"{news}; sell score {base_score:.2f}"
         )
         scored.append(
             Candidate(
                 player=p,
-                score=round(score, 4),
+                score=round(base_score, 4),
                 position=p.position,
                 price=p.price,
                 form=p.form,
@@ -171,6 +183,7 @@ def sell_candidates(
 
 # ── buy scoring ─────────────────────────────────────────────────────────
 
+
 def buy_candidates(
     market: list[Player],
     squad: list[Player],
@@ -183,6 +196,7 @@ def buy_candidates(
     """Rank market players by buy score (higher = more likely to buy).
 
     Pre-filters by affordability: price <= bank + max sell value in squad.
+    Also filters out players who are not available (injured, doubtful, etc.).
     """
     if weights is None:
         weights = _load_weights()
@@ -192,12 +206,15 @@ def buy_candidates(
     max_sell = max((p.price for p in squad), default=0.0)
     budget_cap = bank + max_sell
 
-    pool = [p for p in market if p.id not in squad_ids and p.price <= budget_cap]
-    ids = [p.id for p in pool]
+    # Only consider players who are available and not already in the squad
+    available_market = [
+        p for p in market if p.is_available and p.id not in squad_ids and p.price <= budget_cap
+    ]
+    ids = [p.id for p in available_market]
     forms = _normalize(form_index(summaries, ids))
 
     scored: list[Candidate] = []
-    for p in pool:
+    for p in available_market:
         fi, avg_fdr = _fixture_outlook(matrix, p.team_id)
         mins = _minutes_security(p)
         value = p.form / p.price if p.price > 0 else 0.0

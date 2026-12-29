@@ -34,9 +34,7 @@ class _FakeContext:
     def storage_state(self) -> dict:
         return {
             "cookies": [],
-            "origins": [
-                {"origin": "https://fantasy.premierleague.com", "localStorage": []}
-            ],
+            "origins": [{"origin": "https://fantasy.premierleague.com", "localStorage": []}],
         }
 
     def close(self) -> None:
@@ -99,3 +97,33 @@ def test_close_sets_closed_and_stops(tmp_path: Path) -> None:
 def test_my_team_url_contains_entry_id(tmp_path: Path) -> None:
     mgr = SessionManager(entry_id=42, storage_state_path=tmp_path / "state.json")
     assert "/my-team/42/" in mgr._my_team_url()
+
+
+def test_start_browser_accepts_headless_param(tmp_path: Path) -> None:
+    """_start_browser(headless=...) is honored (issue #30 fix)."""
+    mgr = SessionManager(entry_id=1, storage_state_path=tmp_path / "state.json")
+    # Manually attach a fake playwright to capture launch kwargs.
+    launched = {}
+
+    class _FakeBrowser:
+        def __init__(self, headless: bool) -> None:
+            self.headless = headless
+            self._closed = False
+
+        def is_connected(self) -> bool:
+            return True
+
+        def close(self) -> None:
+            self._closed = True
+
+    class _FakePlaywright:
+        class chromium:  # noqa: N801  — mimics playwright's lowercase `.chromium` attribute
+            @staticmethod
+            def launch(headless: bool = True) -> _FakeBrowser:
+                launched["headless"] = headless
+                return _FakeBrowser(headless)
+
+    mgr._playwright = _FakePlaywright()
+    mgr._start_browser(headless=False)
+    assert launched["headless"] is False
+    mgr.close()

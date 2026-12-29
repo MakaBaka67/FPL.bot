@@ -18,6 +18,8 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from fplbot.core.models import Player
+
 app = typer.Typer(
     name="fplbot",
     help="Fantasy Premier League Agentic Web Challenge Entry",
@@ -72,20 +74,72 @@ def draft(
     console.print(table)
 
 
+def _fetch_real_squad(entry_id: int, all_players: list[Player]) -> list[Player]:
+    """Read picks from /my-team/{entry_id}/ and resolve to Player objects."""
+    from fplbot.agent.session_manager import SessionManager
+
+    base = "https://fantasy.premierleague.com/api"
+    mgr = SessionManager(entry_id=entry_id)
+    try:
+        ctx = mgr.ensure_session(headless=True)
+        resp = ctx.request.get(f"{base}/my-team/{entry_id}/")
+        if resp.status == 200:
+            data = resp.json()
+            picks = data.get("picks") or []
+            picked_ids = {p["element"] for p in picks}
+            player_map = {p.id: p for p in all_players}
+            actual_squad = [player_map[pid] for pid in picked_ids if pid in player_map]
+            if len(actual_squad) >= 11:
+                return actual_squad
+            msg = f"Only {len(actual_squad)} squad players resolved from {len(picked_ids)} picks"
+        else:
+            msg = f"/my-team/{entry_id}/ returned HTTP {resp.status}"
+        raise RuntimeError(msg) from None
+    finally:
+        mgr.close()
+
+
+def _squad_for_entry(entry_id: int, all_players: list[Player]) -> list[Player]:
+    """Fetch the real entry squad from /my-team/ for the given entry_id.
+
+    Uses an authenticated SessionManager to read picks from
+    /my-team/{entry_id}/ and resolves them to Player objects.
+
+    Raises typer.Exit if authentication fails or the squad cannot be resolved,
+    so the CLI never recommends transfers for a phantom squad (issue #11).
+    """
+    try:
+        return _fetch_real_squad(entry_id, all_players)
+    except Exception as exc:
+        console.print(
+            f"[red]Could not fetch real squad for entry {entry_id}: {exc}[/red]\n"
+            f"  Use 'fplbot agent plan --entry-id {entry_id}' instead "
+            f"(degrades gracefully with a placeholder-squad warning)."
+        )
+        raise typer.Exit(code=1) from exc
+
+
 @app.command()
 def transfers(
     gameweek: int = typer.Argument(help="Target gameweek number"),
     max_transfers: int = typer.Option(2, help="Maximum transfers to recommend"),
+    entry_id: int | None = typer.Option(None, "--entry-id", help="FPL entry id (required)"),
 ) -> None:
     """Recommend optimal transfers for a gameweek."""
+    if entry_id is None:
+        raise typer.BadParameter("--entry-id is required unless --squad-json is provided")
+
     from fplbot.agents.transfer_agent import recommend_transfers
     from fplbot.data.fetcher import fetch_players
 
     console.print(f"[bold green]Analyzing transfers for Gameweek {gameweek}...[/bold green]")
 
     players = fetch_players()
+    # entry_id is required above; use the real entry squad. _squad_for_entry
+    # exits with a clear message if authentication fails (no phantom squad).
+    current_squad = _squad_for_entry(entry_id, players) if entry_id else players[:15]
     result = recommend_transfers(
-        current_squad=players[:15],  # Use first 15 as placeholder squad
+        current_squad=current_squad,
         gameweek=gameweek,
         max_transfers=max_transfers,
     )
@@ -133,8 +187,12 @@ def chips() -> None:
 @app.command()
 def captain(
     gameweek: int = typer.Argument(help="Target gameweek number"),
+    entry_id: int | None = typer.Option(None, "--entry-id", help="FPL entry id (required)"),
 ) -> None:
     """Recommend captain/vice-captain for a gameweek."""
+    if entry_id is None:
+        raise typer.BadParameter("--entry-id is required")
+
     from fplbot.agents.captain_agent import recommend_captain
     from fplbot.data.fetcher import fetch_players
 
@@ -165,17 +223,23 @@ def captain(
 def full(
     gameweek: int = typer.Argument(help="Target gameweek number"),
     budget: float = typer.Option(100.0, help="Squad budget"),
+    entry_id: int | None = typer.Option(None, "--entry-id", help="FPL entry id (required)"),
 ) -> None:
     """Run full end-to-end agent workflow."""
-    console.print(Panel.fit(
-        f"[bold green]FPL Agent - Full Workflow[/bold green]\n"
-        f"Gameweek: {gameweek} | Budget: £{budget}m",
-        title="Agentic Web Challenge Entry",
-    ))
+    if entry_id is None:
+        raise typer.BadParameter("--entry-id is required")
+    console.print(
+        Panel.fit(
+            f"[bold green]FPL Agent - Full Workflow[/bold green]\n"
+            f"Gameweek: {gameweek} | Budget: £{budget}m",
+            title="Agentic Web Challenge Entry",
+        )
+    )
 
     # Phase 1: Squad optimization
     console.print("\n[bold blue]PHASE 1:[/bold blue] Squad Optimization")
     from fplbot.agents.draft_agent import draft_agent
+
     squad_result = draft_agent(budget=budget, use_ml=True, horizon_gw=gameweek)
     console.print(f"  Squad: {squad_result['total_xp']} xP, £{squad_result['total_cost']}m")
 
@@ -183,21 +247,23 @@ def full(
     console.print("\n[bold blue]PHASE 2:[/bold blue] Transfer Recommendations")
     from fplbot.agents.transfer_agent import recommend_transfers
     from fplbot.data.fetcher import fetch_players
+
     players = fetch_players()
+    current_squad = _squad_for_entry(entry_id, players)
     transfer_result = recommend_transfers(
-        current_squad=players[:15],
+        current_squad=current_squad,
         gameweek=gameweek,
         max_transfers=2,
     )
     console.print(
-        f"  {len(transfer_result['transfers_in'])} IN / "
-        f"{len(transfer_result['transfers_out'])} OUT"
+        f"  {len(transfer_result['transfers_in'])} IN / {len(transfer_result['transfers_out'])} OUT"
     )
     console.print(f"  Expected Gain: {transfer_result['expected_points_gain']} EP")
 
     # Phase 3: Chips
     console.print("\n[bold blue]PHASE 3:[/bold blue] Chip Timing")
     from fplbot.agents.chip_agent import optimize_chip_timing
+
     chip_result = optimize_chip_timing()
     overall = chip_result.get("overall_recommendation", {})
     console.print(f"  Priority: {', '.join(overall.get('priority_order', []))}")
@@ -205,6 +271,7 @@ def full(
     # Phase 4: Captain
     console.print("\n[bold blue]PHASE 4:[/bold blue] Captain Selection")
     from fplbot.agents.captain_agent import recommend_captain
+
     captain_result = recommend_captain(gameweek=gameweek, all_players=players)
     if captain_result["captain"]:
         console.print(f"  Captain: {captain_result['captain']['player']}")
@@ -336,9 +403,7 @@ def status() -> None:
     try:
         plan = requests.get(f"{WORKER_URL}/api/plan", timeout=15).json()
         console.print("\n[bold]Latest published plan:[/bold]")
-        console.print(
-            f"  Gameweek: {plan.get('gameweek')} | Chip: {plan.get('chip') or 'none'}"
-        )
+        console.print(f"  Gameweek: {plan.get('gameweek')} | Chip: {plan.get('chip') or 'none'}")
         console.print(f"  Rationale: {plan.get('rationale_summary', 'n/a')}")
     except Exception:
         console.print("[yellow]No published plan available[/yellow]")

@@ -106,3 +106,18 @@ def test_build_matrix_helper() -> None:
     matrix = build_matrix(FIXTURES)
     assert isinstance(matrix, FixtureMatrix)
     assert len(matrix.fixtures_for(1, 20)) == 2  # double
+
+
+def test_fixture_accepts_none_gameweek() -> None:
+    """Regression test for issue #26a: postponed fixtures (event: null)
+    produce gameweek=None and must not raise int(None)."""
+    fx = Fixture(
+        id=1,
+        gameweek=None,
+        team_h=1,
+        team_a=2,
+        difficulty_h=3,
+        difficulty_a=3,
+    )
+    assert fx.gameweek is None
+    assert fx.id == 1

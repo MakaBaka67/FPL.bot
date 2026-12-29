@@ -87,7 +87,7 @@ class Fixture(BaseModel):
     """A single Premier League fixture."""
 
     id: int
-    gameweek: int
+    gameweek: int | None
     team_h: int  # home team id
     team_a: int  # away team id
     team_h_score: int | None = None
