@@ -67,7 +67,7 @@ export function Navbar() {
 
         {/* Mobile menu */}
         <div className={`md:hidden transition-all duration-200 ease-in-out overflow-hidden ${
-          menuOpen ? 'max-h-96 opacity-100 mt-2 pb-4' : 'max-h-0 opacity-0 mt-0 pb-0'
+          menuOpen ? 'max-h-screen overflow-y-auto opacity-100 mt-2 pb-4' : 'max-h-0 opacity-0 mt-0 pb-0'
         }`}>
           <div className="space-y-1 border-t border-border pt-4">
             {navItems.map((item) => {
