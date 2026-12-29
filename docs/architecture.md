@@ -100,4 +100,4 @@ React 18 + Vite + Tailwind CSS, routed in `dashboard/src/App.jsx`:
 - Add optimizer constraints in `fplbot/optimize/` with matching invariant tests in `tests/`.
 - Add Worker endpoints in `src/index.ts` and corresponding routes in `dashboard/src/`.
 
-See [CONTRIBUTING.md](../CONTRIBUTING.md) for the development workflow and [Testing locally](testing.md) for verification commands.
+See the [CLI reference](cli-reference.md) for the development workflow and [Testing locally](testing.md) for verification commands.
