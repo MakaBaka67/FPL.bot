@@ -30,6 +30,7 @@ export const api = {
   fixtures: () => request('/api/fixtures'),
   gameweeks: () => request('/api/gameweeks'),
   priceChanges: () => request('/api/price-changes'),
+  plan: () => request('/api/plan'),
   xg: () => request('/api/xg'),
 };
 
