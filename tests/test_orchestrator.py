@@ -182,7 +182,11 @@ def test_run_skips_already_processed_gameweek(tmp_path: Path, monkeypatch) -> No
 
 
 def test_dry_run_does_not_mark_gameweek_processed(tmp_path: Path, monkeypatch) -> None:
-    """A dry-run must not mark a gameweek as processed (so --confirm still publishes)."""
+    """A dry-run must not mark a gameweek as processed (so --confirm still publishes).
+
+    No network, no browser, no repo state: observe/orient/decide are faked and
+    PLAN_JSON/PLAN_MD/LAST_RUN/JOURNAL all point at tmp_path.
+    """
     from fplbot.agent import orchestrator as orch_mod
     from fplbot.agent.fixtures import FixtureMatrix
     from fplbot.agent.guardrails import Guardrails

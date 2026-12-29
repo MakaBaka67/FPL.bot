@@ -11,7 +11,7 @@ The challenge requires a public URL hosting an open agentic web site with four e
 
 | # | Requirement | Source | Built on | Done when | Status |
 |---|-------------|--------|----------|-----------|--------|
-| 1 | Public site URL loads the agentic interface | Challenge rules / Chapter 15 | Day 18 | Pages URL loads the interface in a fresh incognito browser | ⬜ |
+| 1 | Public site URL loads the agentic interface | Challenge rules / Chapter 15 | Day 18 | Workers URL loads the interface in a fresh incognito browser | ⬜ |
 | 2 | `agent-network.json` conforming and public | Challenge rules / Chapter 3 | Day 18 | Descriptor reachable at a public URL and passes schema validation | ⬜ |
 | 3 | Browser runtime + interaction interface | Challenge rules / Chapter 15 | Days 18-19 | User (or agent) can load descriptor, view latest plan, trigger/read a run via the Worker API from the browser | ⬜ |
 | 4 | Public repository with OSI license | Challenge rules | Days 20-21 | Repo is public, OSI-licensed (e.g. MIT/Apache-2.0), README + runbook complete | ⬜ |
@@ -36,7 +36,7 @@ The challenge requires a public URL hosting an open agentic web site with four e
 
 | Requirement | Where it comes from | Built on | Verified | Frozen |
 |---|---|---|---|---|
-| Public site URL + agent-network JSON + browser runtime + interaction interface | Existing Cloudflare Pages dashboard extended; descriptor hand-authored | Day 18 | Day 19 | Day 21 |
+| Public site URL + agent-network JSON + browser runtime + interaction interface | Existing Cloudflare Workers dashboard extended; descriptor hand-authored | Day 18 | Day 19 | Day 21 |
 | Text description of features and functionality | Drafted from plan chapters + README | Day 21 | — | Day 21 |
 | Video under 2 minutes, in browser, human narration, public YouTube link | Screen recording of live plan run + narration | Day 20 | Day 20 | Day 21 |
 | One or more screenshots of the website | Captured during Days 15, 18, 19 runs | Days 20-21 | Day 21 | Day 21 |

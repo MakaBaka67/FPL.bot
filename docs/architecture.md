@@ -10,12 +10,13 @@ For installation and usage, start with the [Quickstart](quickstart.md); for conf
 ┌──────────────────────────┐      ┌────────────────────────────┐
 │ Cloudflare Worker        │      │ Python package (fplbot/)   │
 │ fplbot-data-pipeline     │◄────►│  data → optimize → ml      │
-│ (cron refresh + REST)    │      │  transfers / draft / cli   │
-└──────────┬───────────────┘      └────────────┬───────────────┘
-           │                                   │
-           ▼                                   ▼
+│ (scheduled refresh + REST│      │  transfers / draft / cli   │
+│  via external scheduler) │      └────────────┬───────────────┘
+└──────────┬───────────────┘                 │
+           │                                  │
+           ▼                                  ▼
 ┌──────────────────────────┐      ┌────────────────────────────┐
-│ KV (cached FPL data)     │      │ React dashboard (Pages)    │
+│ KV (cached FPL data)     │      │ React dashboard (Workers)  │
 └──────────────────────────┘      └────────────────────────────┘
 ```
 

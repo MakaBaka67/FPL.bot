@@ -13,7 +13,7 @@ Welcome! FPL.bot helps you build Fantasy Premier League squads with a mixed-inte
 - [Configuration](configuration.md) — environment variables, caching, optional Cloudflare Worker URL.
 - [Architecture](architecture.md) — how the Python package, Worker, and dashboard fit together.
 - [Deployment](deployment.md) — free-tier Cloudflare Worker deployment.
-- [Runbook](docs/runbook.md) — local cron + GitHub Actions scheduler.
+- [Runbook](runbook.md) — local cron + GitHub Actions scheduler.
 
 ## At a glance
 

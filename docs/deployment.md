@@ -4,9 +4,9 @@ FPL.bot is designed to run on Cloudflare's free tier:
 
 | Component | Platform | Free-tier allowance |
 |---|---|---|
-| Data API & cron refreshes | Cloudflare Workers | 100,000 requests/day |
+| Data API | Cloudflare Workers | 100,000 requests/day |
 | Cache | Workers KV | 1 GB storage |
-| Dashboard | Cloudflare Pages | 500 builds/month |
+| Dashboard | Cloudflare Workers (static assets) | Workers free tier |
 | ML inference | Local Python (scikit-learn / ONNX) | No API cost |
 
 You can use the Python CLI without deploying anything. Deployment is only needed if you want your own hosted data API and dashboard.
@@ -50,11 +50,13 @@ Available routes are listed in [Architecture](architecture.md#cloudflare-worker-
 
 ## 4. Deploy the dashboard
 
+The dashboard is a Workers Static Assets site (`dashboard/wrangler.jsonc`):
+
 ```bash
 cd dashboard
 npm install
 VITE_WORKER_URL=https://<your-worker>.<your-subdomain>.workers.dev npm run build
-npx wrangler pages deploy dist --project-name fplbot-dashboard
+npx wrangler deploy   # uses dashboard/wrangler.jsonc
 ```
 
 If `VITE_WORKER_URL` is omitted, `dashboard/src/lib/api.ts` defaults to the project's deployed Worker. For local development against your local Worker:
@@ -68,21 +70,10 @@ VITE_WORKER_URL=http://127.0.0.1:8787 npm run dev
 
 ```bash
 export FPLBOT_WORKER_URL="https://<your-worker>.<your-subdomain>.workers.dev"
-fplbot players --limit 5
+fplbot draft --budget 100
 ```
 
 If the Worker is unreachable, `CloudflareClient` falls back automatically to the direct FPL API. See [Configuration](configuration.md).
-
-## 6. CI/CD (GitHub Actions)
-
-`.github/workflows/ci.yml` runs on pushes and PRs to `main`:
-
-- `lint-and-test`: `ruff`, `black --check`, `mypy`, `pytest` with coverage
-- `worker`: `npm install`, `npx tsc --noEmit`
-- `dashboard`: `npm install`, `npm run build`, plus a Pages preview deploy on PRs when a token is configured
-- `deploy-worker`: on pushes to `main` when `CLOUDFLARE_API_TOKEN` is set
-
-To enable automatic deploys in your fork, add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (and update `wrangler.jsonc` with your KV namespace ID). Without them, CI still runs all checks and skips deployment.
 
 ## Troubleshooting
 

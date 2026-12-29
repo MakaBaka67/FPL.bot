@@ -6,25 +6,24 @@ FPL.bot works out of the box with no configuration. To customise defaults, copy 
 cp .env.example .env
 ```
 
-`fplbot.config.settings` is a `pydantic-settings` `BaseSettings` loaded from `.env` and environment variables (case-insensitive; environment variables override `.env`).
+`fplbot.config.settings` (a `pydantic-settings` `Settings` instance) is loaded from `.env` and environment variables (case-insensitive; environment variables override `.env`).
 
 ## Settings
 
 | Variable | Default | Used for |
 |---|---|---|
 | `FPL_API_BASE_URL` | `https://fantasy.premierleague.com/api` | Direct FPL API base URL |
-| `DEFAULT_BUDGET` | `100.0` | Default `fplbot optimize` / `transfers` budget (£m) |
-| `DEFAULT_HORIZON` | `3` | Default `fplbot optimize` horizon (gameweeks) |
+| `DEFAULT_BUDGET` | `100.0` | Default budget for `fplbot draft` / `fplbot transfers` (£m) |
+| `DEFAULT_HORIZON` | `3` | Default horizon for multi-gameweek agent plans (gameweeks) |
 | `SOLVER` | `cbc` | Solver backend for `mip` |
 | `SOLVER_THREADS` | `1` | Solver thread count |
-| `SOLVER_TIME_LIMIT` | `60` | Library-level solver time limit (seconds). The `optimize` CLI defaults to `--time-limit 180` |
-| `ML_ENABLED` | `false` | Reserved ML toggle; `--use-ml` / `use_ml=True` explicitly enables ML xP |
+| `SOLVER_TIME_LIMIT` | `60` | Library-level solver time limit (seconds) |
+| `ML_ENABLED` | `false` | Reserved ML toggle; `fplbot draft --use-ml` enables ML xP |
 | `LOG_LEVEL` | `INFO` | Logging level |
 | `DEBUG` | `false` | Debug flag |
-| `CLOUDFLARE_API_TOKEN` | empty | Deploy credentials (CI / CLI) |
+| `CLOUDFLARE_API_TOKEN` | empty | Deploy credentials (CI / CLI) and bearer token for `POST /api/plan` |
 | `CLOUDFLARE_ACCOUNT_ID` | empty | Cloudflare account ID for deploys |
 | `WORKERS_SERVICE_NAME` | `fplbot-api` | Worker service name |
-| `PAGES_PROJECT_NAME` | `fplbot-dashboard` | Pages project name |
 
 Paths configured in code: `data/` (`data_dir`), `.cache/` (`cache_dir`), `models/` (`models_dir`).
 
@@ -34,7 +33,7 @@ Set `FPLBOT_WORKER_URL` in your environment (or `.env`) to make the Python clien
 
 ```bash
 export FPLBOT_WORKER_URL="https://fplbot-data-pipeline.fpl-bot.workers.dev"
-fplbot players --limit 5
+fplbot draft --budget 100
 ```
 
 - `fplbot.data.cloudflare.CloudflareClient` tries `${FPLBOT_WORKER_URL}/api/...` and **automatically falls back** to the official FPL API if the Worker is unreachable or returns an error.
@@ -53,7 +52,7 @@ When unset, the dashboard uses `https://fplbot-data-pipeline.fpl-bot.workers.dev
 ## Caching
 
 - **Python disk cache:** `FPLClient` writes fetched JSON to `.cache/` with a 1-hour TTL (`bootstrap-static.json`, `fixtures.json`, `element-summary_<id>.json`). Delete files in `.cache/` to refresh immediately, or call `FPLClient().refresh_bootstrap()`.
-- **Worker KV cache:** `FPL_KV` stores `bootstrap`, `fixtures`, and `understat` with a 3600s TTL, refreshed by cron triggers every 6 hours and `price_snapshot` for price-change detection (see `wrangler.jsonc` and `src/index.ts`).
+- **Worker KV cache:** `FPL_KV` stores `bootstrap`, `fixtures`, and `understat` with a 3600s TTL, refreshed by the daily scheduled agent run and `price_snapshot` for price-change detection (see `wrangler.jsonc` and `src/index.ts`). No Worker cron triggers are configured; scheduling is external (local cron or `.github/workflows/scheduler.yml`).
 
 ## .gitignore reminders
 

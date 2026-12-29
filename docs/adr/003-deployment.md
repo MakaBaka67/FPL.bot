@@ -1,4 +1,4 @@
-# ADR-003 — Deployment: Local Engine + Cloudflare Pages/Worker Front
+# ADR-003 — Deployment: Local Engine + Cloudflare Worker Front
 
 **Date:** Fri Jan 8, 2026 (Day 18)  
 **Status:** Accepted  
@@ -18,8 +18,8 @@ hosting a public site and serving JSON.
 
 ## Decision (local engine, platform front)
 
-**The Python engine computes plans locally; Cloudflare Pages hosts the public
-agentic site; the existing Worker serves the latest plan JSON and a run API
+**The Python engine computes plans locally; Cloudflare Workers hosts the public
+agentic site (static assets) and serves the latest plan JSON and a run API
 from KV.**
 
 - **Local Python engine:** CBC MILP + scikit-learn run as-is. The orchestrator
@@ -30,13 +30,13 @@ from KV.**
   Extended with `/api/plan` (GET latest plan, POST to store a plan) and
   `/api/run` (POST to record a run request, GET to read status). KV namespace
   `FPL_KV` holds the latest agent plan.
-- **Cloudflare Pages (dashboard):** gains an agent interface page that loads
-  `agent-network.json`, renders the latest plan, and lets a user — or another
-  agent — trigger and read a plan run through the Worker API.
+- **Cloudflare Workers dashboard (static assets):** gains an agent interface
+  page that loads `agent-network.json`, renders the latest plan, and lets a
+  user — or another agent — trigger and read a plan run through the Worker API.
 
 ## Why not Worker-only?
 
-| Axis | Local engine + Pages/Worker front | Worker-only |
+| Axis | Local engine + Worker front | Worker-only |
 |---|---|---|
 | MILP / ML | Full: mip/CBC + scikit-learn run as-is | Not viable: native extensions can't run on Workers |
 | Public interface | Workers dashboard (static assets) = agentic site | Natural fit, but no engine behind it |

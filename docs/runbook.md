@@ -16,14 +16,21 @@ playwright install chromium
 ## Run the agent once (dry-run, recommended first)
 
 ```bash
-python -m fplbot.agent.orchestrator --entry-id <YOUR_ENTRY_ID>
+# Dry-run: computes and explains a plan, writes nothing.
+python -m fplbot.cli.main agent plan --entry-id <YOUR_ENTRY_ID>
+
+# Publish the plan to the public Worker (requires FPLBOT_API_TOKEN set):
+python -m fplbot.cli.main agent plan --entry-id <YOUR_ENTRY_ID> --confirm
 ```
 
-Outputs:
+Outputs (confirmed runs only):
 - `data/plan.json` — machine-readable weekly plan
 - `data/plan.md` — human-readable weekly plan
 - `state/last_run.json` — last run metadata (idempotency)
 - `state/journal.md` — structured decision journal
+
+Dry-run computes and explains without touching `state/last_run.json` or
+writing plan artifacts, so a subsequent `--confirm` run still publishes.
 
 ## Schedule locally (cron)
 
@@ -35,10 +42,12 @@ the deadline so a fresh plan is always available:
 crontab -e
 
 # Daily at 09:00 UTC (ahead of the Saturday deadline)
-0 9 * * * python -m fplbot.agent.orchestrator --entry-id <YOUR_ENTRY_ID> >> fplbot-agent.log 2>&1
+0 9 * * * python -m fplbot.cli.main agent plan --entry-id <YOUR_ENTRY_ID> --confirm >> fplbot-agent.log 2>&1
 ```
 
-Replace `python` with the path to your virtualenv's Python and `<YOUR_ENTRY_ID>` with your FPL entry id.
+Replace `python` with the path to your virtualenv's Python, `<YOUR_ENTRY_ID>`
+with your FPL entry id, and set `FPLBOT_API_TOKEN` in the cron environment so
+the confirmed plan can be published to the Worker.
 
 ## Schedule on a machine that isn't always on (GitHub Actions)
 

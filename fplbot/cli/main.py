@@ -221,11 +221,6 @@ def plan(
     from fplbot.agent.orchestrator import Orchestrator
 
     guardrails = Guardrails(dry_run=not confirm, confirm=confirm)
-    if not guardrails.write_enabled:
-        console.print(
-            "[yellow]Dry-run mode: plan computed but not published. "
-            "Use --confirm to publish.[/yellow]"
-        )
 
     orch = Orchestrator(entry_id=entry_id, guardrails=guardrails)
     draft = orch.run(gameweek=gameweek)
@@ -239,13 +234,23 @@ def plan(
     # A skip must never overwrite the plan previously published to the Worker.
     is_skip = draft.kind == "skip"
 
-    # Optional bearer token for authenticated write endpoints.
-    headers = {"Content-Type": "application/json"}
-    token = os.environ.get("FPLBOT_API_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
-    if confirm and not is_skip:
+    if is_skip:
+        console.print(
+            "[yellow]Idempotent skip: gameweek already processed — plan not "
+            "published (previous plan stays live on the Worker). "
+            "See journal for the skip record.[/yellow]"
+        )
+    elif not guardrails.write_enabled:
+        console.print(
+            "[yellow]Dry-run mode: plan computed but not published. "
+            "Use --confirm to publish.[/yellow]"
+        )
+    else:
+        # Optional bearer token for authenticated write endpoints.
+        headers = {"Content-Type": "application/json"}
+        token = os.environ.get("FPLBOT_API_TOKEN")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         try:
             chip_payload = None
             if draft.chip and draft.chip.chip:
@@ -288,24 +293,6 @@ def plan(
             console.print("[green]Plan published to public Worker (/api/plan).[/green]")
         except Exception as exc:
             console.print(f"[red]Publish failed: {exc}[/red]")
-    elif is_skip:
-        console.print(
-            "[yellow]Dry-run or idempotent skip: plan computed but not "
-            "published to Worker (previous plan stays live). "
-            "See journal for the skip record.[/yellow]"
-        )
-    elif confirm and is_skip:
-        # This branch is technically unreachable because of the guard above,
-        # but kept for completeness.
-        console.print(
-            "[red]Cannot publish a skip summary to the Worker — "
-            "the previously published plan stays live.[/red]"
-        )
-    else:
-        console.print(
-            "[yellow]Dry-run mode: plan computed but not published. "
-            "Use --confirm to publish (unless idempotent skip).[/yellow]"
-        )
 
 
 @agent_app.command()

@@ -35,7 +35,7 @@ callable by (and useful to) other agents.
   public Worker; appends a decision-journal entry
 - **Journal:** structured audit trail so runs are auditable and idempotent
 - **Public agentic site:** agent-network.json descriptor, browser runtime
-  and interaction interface on Cloudflare Pages; Worker serves the latest
+  and interaction interface on Cloudflare Workers; Worker serves the latest
   plan and a run API
 - **Safety:** recommend-first, dry-run by default, explicit confirm mode for
   writes, cache-first reads, local-only gitignored session
@@ -59,9 +59,9 @@ Built over 21 two-hour sessions (42 hours) in three phases:
   (local cron + GitHub Actions), public agentic site, demo video, Devpost
   package
 
-The computation (CBC MILP + scikit-learn) stays local; Cloudflare Pages
-hosts the public site and the Worker serves JSON — a deliberate split
-because native solver extensions cannot run on the Workers runtime.
+The computation (CBC MILP + scikit-learn) stays local; Cloudflare Workers
+hosts the public site and serves JSON — a deliberate split because native
+solver extensions cannot run on the Workers runtime.
 
 ---
 
@@ -85,7 +85,7 @@ because native solver extensions cannot run on the Workers runtime.
 - Complete weekly plan (transfers, captain, chip) generated from live FPL
   data with rationales
 - Idempotent scheduled runs verified by double-run testing
-- 100+ passing tests; recommendation-first safety posture documented
+- 116 passing tests; recommendation-first safety posture documented
 
 ---
 
