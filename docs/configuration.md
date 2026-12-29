@@ -21,8 +21,9 @@ cp .env.example .env
 | `ML_ENABLED` | `false` | Reserved ML toggle; `fplbot draft --use-ml` enables ML xP |
 | `LOG_LEVEL` | `INFO` | Logging level |
 | `DEBUG` | `false` | Debug flag |
-| `CLOUDFLARE_API_TOKEN` | empty | Deploy credentials (CI / CLI) and bearer token for `POST /api/plan` |
+| `CLOUDFLARE_API_TOKEN` | empty | Deploy credentials (CI / wrangler) |
 | `CLOUDFLARE_ACCOUNT_ID` | empty | Cloudflare account ID for deploys |
+| `FPLBOT_API_TOKEN` | empty | Shared secret required for `POST /api/plan` (Worker secret; CLI sends `Authorization: Bearer` automatically) |
 | `WORKERS_SERVICE_NAME` | `fplbot-api` | Worker service name |
 
 Paths configured in code: `data/` (`data_dir`), `.cache/` (`cache_dir`), `models/` (`models_dir`).

@@ -14,15 +14,12 @@ Both live-check issues from Day 21 are now fixed and verified.
 
 ## What was wrong and how it was fixed
 
-### 1. Pages hostname not resolving
+### 1. Dashboard hostname not resolving
 - **Original issue:** `fplbot-dashboard.pages.dev/agent` returned 000.
-- **Fix:** The Pages project (now Pages-in-Workers) was created under the
-  account and deployed with Workers Static Assets (`dashboard/wrangler.jsonc`,
-  `assets.directory = ./dist`, `not_found_handling = single-page-application`).
-  Deployed at `https://fplbot-dashboard.fpl-bot.workers.dev`.
-- The `*/index.html 200` `_redirects` rule was rejected as an infinite loop by
-  the new Pages-in-Workers runtime, so SPA routing is handled by
-  `not_found_handling: single-page-application` instead.
+- **Fix:** Deployed as Workers Static Assets (`dashboard/wrangler.jsonc`,
+  `assets.directory = ./dist`, `not_found_handling = single-page-application`)
+  at `https://fplbot-dashboard.fpl-bot.workers.dev`.
+- SPA routing is handled by `not_found_handling: single-page-application`.
 - `agent-network.json` is published at the site root so the Agent page can load
   the descriptor.
 
@@ -38,25 +35,36 @@ Both live-check issues from Day 21 are now fixed and verified.
   4. Removed the cron trigger block that failed on the free plan (0 cron
      triggers allowed); scheduling is handled by the runbook cron / GitHub
      Actions.
-  5. Deployed the Worker and published `data/plan.json` via `POST /api/plan`.
+  5. Deployed the Worker and published `data/plan.json` via authenticated
+     `POST /api/plan` (`Authorization: Bearer $FPLBOT_API_TOKEN`; without the
+     token the endpoint returns 401).
 
 ## Verification commands
 
 ```bash
 curl -s https://fplbot-data-pipeline.fpl-bot.workers.dev/api/health
 curl -s https://fplbot-data-pipeline.fpl-bot.workers.dev/api/plan
-curl -s -X POST https://fplbot-data-pipeline.fpl-bot.workers.dev/api/plan \
-  -H "Content-Type: application/json" --data-binary @data/plan.json
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -X POST https://fplbot-data-pipeline.fpl-bot.workers.dev/api/plan \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $FPLBOT_API_TOKEN" \
+  --data-binary @data/plan.json
 curl -s https://fplbot-dashboard.fpl-bot.workers.dev/agent-network.json
 ```
 
 ## Deployment commands (reproducible)
 
+Requires `CLOUDFLARE_API_TOKEN` (deploy credentials) and `FPLBOT_API_TOKEN`
+(shared secret for `POST /api/plan`), set as environment variables or
+repository secrets:
+
 ```bash
-export CLOUDFLARE_API_TOKEN="$(cat ~/.config/fplbot/cf_token)"
+export CLOUDFLARE_API_TOKEN="..."
+export FPLBOT_API_TOKEN="..."
 
 # Worker
 cd <repo-root>
+npx wrangler secret put FPLBOT_API_TOKEN   # value from $FPLBOT_API_TOKEN
 npx wrangler deploy
 
 # Dashboard (Workers Static Assets)

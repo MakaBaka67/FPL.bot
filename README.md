@@ -153,7 +153,7 @@ pip install -e ".[dev]"   # pytest, ruff, black, mypy
 make test                 # pytest test suite
 make check                # ruff + format check
 fplbot agent plan --gameweek 17 --confirm   # publish a plan to the Worker
-fplbot agent full         # full end-to-end agent workflow
+fplbot full 17 --budget 100                 # full end-to-end agent workflow
 npx wrangler deploy       # deploy the Worker (requires CLOUDFLARE_API_TOKEN)
 ```
 

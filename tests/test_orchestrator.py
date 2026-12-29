@@ -100,6 +100,7 @@ def test_main_treats_empty_entry_id_as_omitted(
     class FakeOrchestrator:
         def __init__(self, **kwargs: object) -> None:
             seen["entry_id"] = kwargs.get("entry_id")
+            self.guardrails = type("G", (), {"write_enabled": False})()
 
         def run(self, gameweek: int | None = None, entry_id: int | None = None) -> object:
             seen["gameweek"] = gameweek

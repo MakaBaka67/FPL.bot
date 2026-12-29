@@ -53,7 +53,8 @@ the confirmed plan can be published to the Worker.
 
 If your local machine isn't always on, use the GitHub Actions cron in
 `.github/workflows/scheduler.yml` (runs daily at 09:00 UTC, plus manual
-`workflow_dispatch`). Set `FPL_ENTRY_ID` as a repository secret.
+`workflow_dispatch`). Set `FPL_ENTRY_ID` and `FPLBOT_API_TOKEN` as
+repository secrets.
 
 ## Idempotency
 
